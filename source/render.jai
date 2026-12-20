@@ -8,6 +8,7 @@ ROCK_COLOR   :: Color.{180, 180, 180, 255};
 Render_Context :: struct {
     camera: *Game_Camera;
     terrain: *Terrain;
+    lighting: *Lighting;
     
     hovered_entity: Entity_ID;
     debug_draw: bool;
@@ -135,7 +136,12 @@ draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
     DrawLine3D(d, a, color);
 }
 
-draw_terrain :: (terrain: *Terrain, debug_draw := false) {
+draw_terrain :: (ctx: *Render_Context) {
+    terrain := ctx.terrain;
+    light := ctx.lighting;
+
+    sun := sun_direction(light);
+    
     for z: 0 .. terrain.height - 1 {
         for x: 0 .. terrain.width - 1 {
             cell := terrain_cell(terrain, x, z);
@@ -151,10 +157,16 @@ draw_terrain :: (terrain: *Terrain, debug_draw := false) {
                 case .ROCK; color = ROCK_COLOR;
             }
 
-            DrawTriangle3D(cell.a, cell.d, cell.c, color);
-            DrawTriangle3D(cell.a, cell.c, cell.b, color);
+            n1 := triangle_normal(cell.a, cell.d, cell.c);
+            n2 := triangle_normal(cell.a, cell.c, cell.b);
 
-            if debug_draw {
+            i1 := light_intensity(n1, sun, light.ambient, light.diffuse);
+            i2 := light_intensity(n2, sun, light.ambient, light.diffuse);
+
+            DrawTriangle3D(cell.a, cell.d, cell.c, shade_color(color, i1));
+            DrawTriangle3D(cell.a, cell.c, cell.b, shade_color(color, i2));
+
+            if ctx.debug_draw {
                 DrawLine3D(cell.a, cell.b, DARKGREEN);
                 DrawLine3D(cell.a, cell.d, DARKGREEN);
                 DrawLine3D(cell.a, cell.c, DARKGREEN);

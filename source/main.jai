@@ -4,6 +4,7 @@
 #import "raylib";
 
 #load "types.jai";
+#load "light.jai";
 #load "game.jai";
 #load "inspector.jai";
 #load "render.jai";

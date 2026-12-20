@@ -4,7 +4,7 @@ Game_Camera :: struct {
     base.target = .{0, 0, 0};
     base.up = .{0, 1, 0};
     base.fovy = 20;
-    base.projection = .CAMERA_ORTHOGRAPHIC;
+    // base.projection = .CAMERA_ORTHOGRAPHIC;
     
     yaw := PI / 4;
     pitch := PI / 6;

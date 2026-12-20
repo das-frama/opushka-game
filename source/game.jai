@@ -9,6 +9,7 @@ Game :: struct {
     inspector: Inspector;
 
     resources: Render_Resources;
+    lighting: Lighting;
 
     player_id: Entity_ID;
     hovered_entity: Entity_ID;
@@ -118,6 +119,7 @@ draw_game :: (game: *Game) {
     ctx := Render_Context.{
         camera = *game.camera,
         terrain = *game.world.terrain,
+        lighting = *game.lighting,
         
         hovered_entity = game.hovered_entity,
         debug_draw = game.debug_draw,
@@ -127,7 +129,7 @@ draw_game :: (game: *Game) {
         ClearBackground(.{180, 200, 220, 255});
  
         BeginMode3D(game.camera.base);
-            draw_terrain(*game.world.terrain);
+            draw_terrain(*ctx);
             DrawGrid(180, 1);
 
             for *game.world.entities {

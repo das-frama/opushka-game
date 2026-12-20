@@ -28,6 +28,20 @@ draw_editor_ui :: (editor: *Editor) {
     GuiSliderBar(.{20, 310, 200, 20}, null, null, *radius, 0, 10);
 
     editor.brush_radius = xx round(radius);
+
+    GuiGroupBox(.{10, 380, 220, 220 }, "Lighting");
+    
+    GuiLabel(.{20, 395, 200, 20}, "Azimuth");
+    GuiSliderBar(.{20, 415, 200, 20}, null, null, *editor.lighting.azimuth, 0, 360);
+    
+    GuiLabel(.{20, 445, 200, 20}, "Elevation");
+    GuiSliderBar(.{20, 464, 200, 20}, null, null, *editor.lighting.elevation, 0, 90);
+    
+    GuiLabel(.{20, 495, 200, 20}, "Ambient");
+    GuiSliderBar(.{20, 515, 200, 20}, null, null, *editor.lighting.ambient, 0, 1);
+    
+    GuiLabel(.{20, 545, 200, 20}, "Diffuse");
+    GuiSliderBar(.{20, 565, 200, 20}, null, null, *editor.lighting.diffuse, 0, 1.5);
 }
 
 editor_panel_bounds :: () -> Rectangle {
