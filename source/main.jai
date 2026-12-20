@@ -12,6 +12,7 @@
 #load "entities.jai";
 #load "ui.jai";
 #load "editor.jai";
+#load "editor_ui.jai";
 
 VIRTUAL_HEIGHT :: 900;
 ASPECT_RATIO   :: 16.0 / 9.0;

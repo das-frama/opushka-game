@@ -180,3 +180,7 @@ build_rocks :: (world: *World) {
     
     }
 }
+
+tile_in_bounds :: inline (world: *World, x: int, y: int) -> bool {
+    return x >= 0 && x < world.width && y >= 0 && y < world.height;
+}

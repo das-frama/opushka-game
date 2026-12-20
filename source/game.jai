@@ -14,6 +14,9 @@ Game :: struct {
     hovered_entity: Entity_ID;
     
     debug_draw: bool;
+
+    mode: Game_Mode;
+    editor: Editor;
 }
 
 init_game :: (game: *Game) {
@@ -28,16 +31,33 @@ init_game :: (game: *Game) {
 }
 
 update_game :: (game: *Game, dt: float) {
-    handle_input(game);
-    update_world(*game.world, dt);
-    update_interaction(game);
+    if IsKeyPressed(.KEY_F2) {
+        if game.mode == .PLAY enter_editor(game);
+        else                  leave_editor(game);
+    }
+    
+    handle_camera_input(*game.camera);
+
+    if #complete game.mode == {
+        case .PLAY;
+            handle_input(game);
+            update_world(*game.world, dt);
+            update_interaction(game);
+        case .EDITOR;
+            update_editor(game, dt);
+    }
+    
     update_camera(game);
+
+    if game.mode == .EDITOR {
+        update_editor_hover(game);
+        update_brush(*game.editor, *game.world);
+        apply_editor_tool(game);
+    }
 }
 
 handle_input :: (game: *Game) {
     player := get_player(game);
-
-    handle_camera_input(*game.camera);
 
     player.direction = .{};
 
@@ -75,7 +95,6 @@ handle_player_input :: (game: *Game) {
 
     player.direction = direction;
 }
-
 
 update_interaction :: (game: *Game) {
     if game.inspector.opened return;
@@ -123,6 +142,9 @@ draw_game :: (game: *Game) {
                 }
             }
             
+            if game.mode == .EDITOR {
+                draw_editor(*game.editor);
+            }
         EndMode3D();
     EndTextureMode();
     
@@ -130,7 +152,12 @@ draw_game :: (game: *Game) {
         ClearBackground(BLACK);
 
         draw_render_target(game.resources.target);
-        draw_ui(game);
+
+        if game.mode == .EDITOR {
+            draw_editor_ui(*game.editor);
+        } else {
+            draw_ui(game);
+        }
     EndDrawing();
 }
 
@@ -184,4 +211,30 @@ load_render_resources :: (resources: *Render_Resources) {
 unload_render_resources :: (resources: *Render_Resources) {
     UnloadFont(resources.font);
     UnloadRenderTexture(resources.target);
+}
+
+get_viewport :: () -> Rectangle {
+    width:  float = xx GetScreenWidth();
+    height: float = xx GetScreenHeight();
+
+    scale := min(width / VIRTUAL_WIDTH, height / VIRTUAL_HEIGHT);
+
+    dst_width  := VIRTUAL_WIDTH * scale;
+    dst_height := VIRTUAL_HEIGHT * scale;
+
+    return .{
+        (width - dst_width) * 0.5,
+        (height - dst_height) * 0.5,
+        dst_width,
+        dst_height,
+    };
+}
+
+screen_to_virtual :: (position: Vector2) -> Vector2 {
+    viewport := get_viewport();
+
+    return .{
+        (position.x - viewport.x) * VIRTUAL_WIDTH  / viewport.width,
+        (position.y - viewport.y) * VIRTUAL_HEIGHT / viewport.height,
+    };
 }

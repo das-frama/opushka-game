@@ -123,23 +123,29 @@ draw_box :: (position: Vector2, width: float, depth: float, height: float, color
 }
 
 draw_render_target :: (target: RenderTexture2D) {
-    width  : float = xx GetScreenWidth();
-    height : float = xx GetScreenHeight();
-    scale := min(width / VIRTUAL_WIDTH, height / VIRTUAL_HEIGHT);
-    dst_width := VIRTUAL_WIDTH * scale;
-    dst_height := VIRTUAL_HEIGHT * scale;
-    
     DrawTexturePro(
         target.texture, 
         .{0, 0, xx VIRTUAL_WIDTH, xx -VIRTUAL_HEIGHT },
-        .{
-            (width - dst_width) * 0.5,
-            (height - dst_height) * 0.5,
-            dst_width,
-            dst_height,
-        },
+        get_viewport(),
         .{},
         0,
         WHITE,
     );
+}
+
+draw_tile_outline :: (x: int, y: int, color := WHITE) {
+    px: float = xx x;
+    pz: float = xx y;
+
+    h :: 0.02;
+
+    a := Vector3.{px, h, pz};
+    b := Vector3.{px+1, h, pz};
+    c := Vector3.{px+1, h, pz+1};
+    d := Vector3.{px, h, pz+1};
+
+    DrawLine3D(a, b, color);
+    DrawLine3D(b, c, color);
+    DrawLine3D(c, d, color);
+    DrawLine3D(d, a, color);
 }
