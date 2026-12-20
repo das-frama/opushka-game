@@ -8,6 +8,7 @@
 #load "inspector.jai";
 #load "render.jai";
 #load "camera.jai";
+#load "terrain.jai";
 #load "world.jai";
 #load "entities.jai";
 #load "ui.jai";
@@ -23,14 +24,13 @@ VIRTUAL_WIDTH :: cast(s32) (VIRTUAL_HEIGHT * ASPECT_RATIO);
 WINDOW_WIDTH  :: VIRTUAL_WIDTH * WINDOW_SCALE;
 WINDOW_HEIGHT :: VIRTUAL_HEIGHT * WINDOW_SCALE;
 
-game: Game;
-
 main :: () {
+    game: Game;
     SetConfigFlags(.FLAG_WINDOW_RESIZABLE | .FLAG_WINDOW_HIGHDPI);
     
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Opushka");
     defer CloseWindow();
-
+    
     load_render_resources(*game.resources);
     defer unload_render_resources(*game.resources);
 
@@ -39,10 +39,8 @@ main :: () {
     random_seed(2);
     
     init_game(*game);
-    defer destroy_world(*game.world);
+    defer destroy_game(*game);
 
-    update_camera(*game);
-    
     while !WindowShouldClose() {
         dt := GetFrameTime();
 

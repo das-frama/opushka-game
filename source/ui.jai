@@ -41,6 +41,9 @@ ui_space :: (ui: *UI, height := 12.0) {
 }
 
 ui_entity_reference :: (ui: *UI, world: *World, label: string, id: Entity_ID) -> bool {
+    entity_target := find_entity(world, id);
+    if !entity_target return false;
+    
     index := ui.item_index;
     ui.item_index += 1;
 
@@ -49,16 +52,17 @@ ui_entity_reference :: (ui: *UI, world: *World, label: string, id: Entity_ID) ->
     color := ui.primary;
     if selected color = ui.accent;
     
-    entity_target := find_entity(world, id);
-    if !entity_target return false;
-    
-    ui_property(ui, label, tprint("% #%", entity_target.name, id));
+    p := ui.cursor;
+    ui_text(ui, label, p, ui.secondary);
+    p.x += ui.label_width;
+    ui_text(ui, tprint("% #%", entity_target.name, id), p, color);
+    ui.cursor.y += ui.line_height;
 
     return selected && ui.activate;
 }
 
 draw_ui :: (game: *Game) {
     if game.inspector.opened {
-        draw_inspector(game, );
+        draw_inspector(game);
     }
 }

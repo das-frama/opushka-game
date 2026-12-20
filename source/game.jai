@@ -13,7 +13,7 @@ Game :: struct {
     player_id: Entity_ID;
     hovered_entity: Entity_ID;
     
-    debug_draw: bool;
+    debug_draw: bool = true;
 
     mode: Game_Mode;
     editor: Editor;
@@ -25,9 +25,15 @@ init_game :: (game: *Game) {
     init_world(world);
     build_village(world);
 
-    game.player_id = spawn_entity(world, make_character(.{300, 320}, "Player"));
+    game.player_id = spawn_entity(world, make_character(.{10, 10}, "Player"));
 
     update_camera(game);
+}
+
+destroy_game :: (game: *Game) {
+    array_free(game.editor.brush_tiles);
+    array_free(game.inspector.history);
+    destroy_world(*game.world);
 }
 
 update_game :: (game: *Game, dt: float) {
@@ -51,7 +57,7 @@ update_game :: (game: *Game, dt: float) {
 
     if game.mode == .EDITOR {
         update_editor_hover(game);
-        update_brush(*game.editor, *game.world);
+        update_brush(*game.editor, *game.world.terrain);
         apply_editor_tool(game);
     }
 }
@@ -71,19 +77,14 @@ handle_input :: (game: *Game) {
         return;
     }
 
-    handle_player_input(game);
+    player.direction = movement_direction(game.camera.yaw);
 }
 
-handle_player_input :: (game: *Game) {
-    camera := *game.camera;
-    player := get_player(game);
-    
-    // Движение.
-    forward := Vector2.{ -sin(camera.yaw), -cos(camera.yaw) };
-    right   := Vector2.{ cos(camera.yaw), -sin(camera.yaw) };
+movement_direction :: (yaw: float) -> Vector2 {
+    forward := Vector2.{ -sin(yaw), -cos(yaw) };
+    right   := Vector2.{ cos(yaw), -sin(yaw) };
 
     direction: Vector2;
-    
     if IsKeyDown(.KEY_W) direction += forward;
     if IsKeyDown(.KEY_S) direction -= forward;
     if IsKeyDown(.KEY_A) direction -= right;
@@ -93,7 +94,7 @@ handle_player_input :: (game: *Game) {
         direction = normalize(direction);
     } 
 
-    player.direction = direction;
+    return direction;
 }
 
 update_interaction :: (game: *Game) {
@@ -116,6 +117,8 @@ update_interaction :: (game: *Game) {
 draw_game :: (game: *Game) {
     ctx := Render_Context.{
         camera = *game.camera,
+        terrain = *game.world.terrain,
+        
         hovered_entity = game.hovered_entity,
         debug_draw = game.debug_draw,
     };
@@ -124,7 +127,7 @@ draw_game :: (game: *Game) {
         ClearBackground(.{180, 200, 220, 255});
  
         BeginMode3D(game.camera.base);
-            draw_terrain(*game.world);
+            draw_terrain(*game.world.terrain);
             DrawGrid(180, 1);
 
             for *game.world.entities {
@@ -143,7 +146,7 @@ draw_game :: (game: *Game) {
             }
             
             if game.mode == .EDITOR {
-                draw_editor(*game.editor);
+                draw_editor(*game.editor, *game.world.terrain);
             }
         EndMode3D();
     EndTextureMode();

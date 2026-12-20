@@ -22,6 +22,7 @@ Entity :: struct {
     name: string;
     
     position: Vector2;
+    elevation: float;
     
     // Движение
     speed: float;
@@ -43,20 +44,23 @@ Entity_Flags :: enum_flags u32 {
 
 entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
     if kind == {
+        case .CHARACTER;
+            return centered_rect(p, 0.5, 0.5);
+            
         case .TREE; 
-            return .{ p.x - 4, p.y - 4, 8, 8 };
+            return centered_rect(p, 0.4, 0.4);
+            
+        case .ROCK; 
+            return centered_rect(p, 0.4, 0.4);
             
         case .LAMP; 
-            return .{ p.x - 3, p.y - 3, 6, 6 };
+            return centered_rect(p, 0.6, 0.6);
             
         case .SWITCH; 
-            return .{ p.x - 3, p.y - 3, 6, 6 };
+            return centered_rect(p, 0.3, 0.3);
             
         case .HOUSE;
-            return .{ p.x, p.y, 80, 64 };
-            
-        case .CHARACTER;
-            return .{ p.x - 4, p.y - 4, 8, 8 };
+            return centered_rect(p, 5.0, 4.0);
             
     }
 
@@ -71,7 +75,7 @@ find_entity :: (world: *World, id: Entity_ID) -> *Entity {
     return null;
 }
 
-find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := 22.5) -> *Entity {
+find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := 1.5) -> *Entity {
     nearest: *Entity;
     nearest_distance_sq := radius * radius;
     
@@ -118,7 +122,7 @@ make_character :: (position: Vector2, name: string) -> Entity {
         kind = .CHARACTER,
         position = position,
         name = name,
-        speed = 64.0,
+        speed = 4.0,
         flags = .COLLIDABLE | .MOVABLE | .INSPECTABLE,
     };
 }

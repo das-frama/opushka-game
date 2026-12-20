@@ -10,9 +10,10 @@ Editor :: struct {
     brush_strength := 1.0;
     brush_tiles: [..]Vector2i;
 
-    selected_tile: Tile_Kind;
+    selected_material: Terrain_Material;
     selected_kind: Entity_Kind;
     selected_entity: Entity_ID;
+    hit_position: Vector3;
 
     ui_captured_mouse: bool;
 }
@@ -43,6 +44,8 @@ enter_editor :: (game: *Game) {
 leave_editor :: (game: *Game) {
     game.mode = .PLAY;
     game.editor.has_hovered_tile = false;
+    game.editor.ui_captured_mouse = false;
+    array_reset_keeping_memory(*game.editor.brush_tiles);
 }
 
 update_editor :: (game: *Game, dt: float) {
@@ -58,32 +61,17 @@ update_editor :: (game: *Game, dt: float) {
         editor.ui_captured_mouse = false;
     }
 
-    speed := 160.0;
-
-    if IsKeyPressed(.KEY_LEFT_SHIFT) {
+    speed := 10.0;
+    if IsKeyDown(.KEY_LEFT_SHIFT) {
         speed *= 3;
     }
 
-    forward := Vector2.{ -sin(camera.yaw), -cos(camera.yaw) };
-    right   := Vector2.{  cos(camera.yaw), -sin(camera.yaw) };
+    editor.position += movement_direction(camera.yaw) * speed * dt;
 
-    direction: Vector2;
-
-    if IsKeyDown(.KEY_W) direction += forward;
-    if IsKeyDown(.KEY_S) direction -= forward;
-    if IsKeyDown(.KEY_A) direction -= right;
-    if IsKeyDown(.KEY_D) direction += right;
-
-    if direction.x != 0 || direction.y != 0 {
-        direction = normalize(direction);
-        editor.position += direction * speed * dt;
-    }
-
-    if IsKeyPressed(.KEY_ONE)   editor.selected_tile = .GRASS;
-    if IsKeyPressed(.KEY_TWO)   editor.selected_tile = .DIRT;
-    if IsKeyPressed(.KEY_THREE) editor.selected_tile = .WATER;
-    if IsKeyPressed(.KEY_FOUR)  editor.selected_tile = .SAND;
-    if IsKeyPressed(.KEY_FIVE)  editor.selected_tile = .BRIDGE;
+    if IsKeyPressed(.KEY_ONE)   editor.selected_material = .GRASS;
+    if IsKeyPressed(.KEY_TWO)   editor.selected_material = .DIRT;
+    if IsKeyPressed(.KEY_THREE) editor.selected_material = .SAND;
+    if IsKeyPressed(.KEY_FOUR)  editor.selected_material = .ROCK;
 
     if IsKeyPressed(.KEY_LEFT_BRACKET)  editor.brush_radius -= 1;
     if IsKeyPressed(.KEY_RIGHT_BRACKET) editor.brush_radius += 1;
@@ -93,8 +81,8 @@ update_editor :: (game: *Game, dt: float) {
 
 update_editor_hover :: (game: *Game) {
     editor := *game.editor;
-    world := *game.world;
-
+    terrain := *game.world.terrain; 
+ 
     editor.has_hovered_tile = false;
 
     if editor.ui_captured_mouse return;
@@ -112,52 +100,61 @@ update_editor_hover :: (game: *Game) {
     virtual_mouse := screen_to_virtual(mouse);
 
     ray := GetScreenToWorldRayEx(virtual_mouse, game.camera.base, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    
+    nearest := FLOAT32_INFINITY;
 
-    if abs(ray.direction.y) < 0.00001 return;
+    for z: 0 .. terrain.height - 1 {
+        for x: 0 .. terrain.width - 1 {
+            cell := terrain_cell(terrain, x, z);
 
-    t := -ray.position.y / ray.direction.y;
-    if t < 0 return;
+            hit_a := GetRayCollisionTriangle(ray, cell.a, cell.d, cell.c);
+            hit_b := GetRayCollisionTriangle(ray, cell.a, cell.c, cell.b);
 
-    hit := ray.position + ray.direction * t;
+            if hit_a.hit && hit_a.distance < nearest {
+                nearest = hit_a.distance;
+                editor.hovered_tile = .{xx x, xx z};
+                editor.has_hovered_tile = true;
+                editor.hit_position = hit_a.point;
+            }
 
-    x : s32 = xx floor(hit.x);
-    y : s32 = xx floor(hit.z);
-
-    if x < 0 || x >= world.width return;
-    if y < 0 || y >= world.height return;
-
-    editor.hovered_tile = .{xx x, xx y};
-    editor.has_hovered_tile = true;
-}
-
-draw_editor :: (editor: *Editor) {
-    for tile: editor.brush_tiles {
-        draw_tile_outline(tile.x, tile.y, RAYWHITE);
+            if hit_b.hit && hit_b.distance < nearest {
+                nearest = hit_b.distance;
+                editor.hovered_tile = .{xx x, xx z};
+                editor.has_hovered_tile = true;
+                editor.hit_position = hit_b.point;
+            }
+        }
     }
 }
 
-paint_terrain :: (editor: *Editor, world: *World) {
+draw_editor :: (editor: *Editor, terrain: *Terrain) {
     for tile: editor.brush_tiles {
-        index := tile_index(world, tile.x, tile.y);
-        world.terrain[index] = editor.selected_tile;
+        draw_tile_outline(terrain, tile.x, tile.y, RAYWHITE);
+    }
+}
+
+paint_terrain :: (editor: *Editor, terrain: *Terrain) {
+    for tile: editor.brush_tiles {
+        index := cell_index(terrain, tile.x, tile.y);
+        terrain.materials[index] = editor.selected_material;
     }
 }
 
 apply_editor_tool :: (game: *Game) {
     editor := *game.editor;
-    world := *game.world;
+    terrain := *game.world.terrain;
 
     if !editor.has_hovered_tile return;
 
     if editor.tool == {
         case .PAINT_TERRAIN;
             if IsMouseButtonDown(MOUSE_LEFT_BUTTON) {
-                paint_terrain(editor, world);
+                paint_terrain(editor, terrain);
             }
     }
 }
 
-update_brush :: (editor: *Editor, world: *World) {
+update_brush :: (editor: *Editor, terrain: *Terrain) {
     array_reset_keeping_memory(*editor.brush_tiles);
 
     if !editor.has_hovered_tile return;
@@ -172,7 +169,7 @@ update_brush :: (editor: *Editor, world: *World) {
             x := center.x + dx;
             y := center.y + dy;
 
-            if !tile_in_bounds(world, x, y) continue;
+            if !cell_in_bounds(terrain, x, y) continue;
 
             array_add(*editor.brush_tiles, Vector2i.{xx x, xx y});
         }

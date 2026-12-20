@@ -8,19 +8,16 @@ draw_editor_ui :: (editor: *Editor) {
     GuiGroupBox(.{10, 40, 220, 210}, "Terrain");
     
     if GuiButton(.{20, 60, 200, 30}, "Grass") {
-        editor.selected_tile = .GRASS;
+        editor.selected_material = .GRASS;
     }
     if GuiButton(.{20, 95, 200, 30}, "Dirt") {
-        editor.selected_tile = .DIRT;
+        editor.selected_material = .DIRT;
     }
-    if GuiButton(.{20, 130, 200, 30}, "Water") {
-        editor.selected_tile = .WATER;
+    if GuiButton(.{20, 130, 200, 30}, "Sand") {
+        editor.selected_material = .SAND;
     }
-    if GuiButton(.{20, 165, 200, 30}, "Sand") {
-        editor.selected_tile = .SAND;
-    }
-    if GuiButton(.{20, 200, 200, 30}, "Bridge") {
-        editor.selected_tile = .BRIDGE;
+    if GuiButton(.{20, 165, 200, 30}, "Rock") {
+        editor.selected_material = .ROCK;
     }
 
     GuiGroupBox(.{10, 270, 220, 90}, "Brush");

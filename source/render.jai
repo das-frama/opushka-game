@@ -1,7 +1,14 @@
-TILE_SIZE :: 16;
+GRASS_COLOR  :: Color.{120, 140,  88, 255};
+DIRT_COLOR   :: Color.{181, 154, 112, 255};
+WATER_COLOR  :: Color.{ 80, 125, 137, 255};
+SAND_COLOR   :: Color.{204, 184, 139, 255};
+BRIDGE_COLOR :: Color.{140, 140, 140, 255};
+ROCK_COLOR   :: Color.{180, 180, 180, 255};
 
 Render_Context :: struct {
     camera: *Game_Camera;
+    terrain: *Terrain;
+    
     hovered_entity: Entity_ID;
     debug_draw: bool;
 }
@@ -11,52 +18,36 @@ Render_Resources :: struct {
     font: Font;
 }
 
-world_to_3d :: inline (position: Vector2, height := 0.0) -> Vector3 {
-    return .{ position.x / TILE_SIZE, height, position.y / TILE_SIZE };
+world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
+    return .{ p.x, height, p.y };
 }
 
-draw_terrain :: (world: *World) {
-    for y: 0 .. world.height-1 {
-        for x: 0 .. world.width-1 {
-            tile := world.terrain[y * world.width + x];
-
-            color: Color;
-            if #complete tile == {
-                case .GRASS;  color = GRASS_COLOR;
-                case .DIRT;   color = DIRT_COLOR;
-                case .WATER;  color = WATER_COLOR;
-                case .SAND;   color = SAND_COLOR;
-                case .BRIDGE; color = BRIDGE_COLOR;
-            }
-
-            center := Vector3.{ cast(float) x + 0.5, 0, cast(float) y + 0.5};
-            DrawPlane(center, .{1, 1}, color);
-        }
-    }
+world_to_2d :: inline (p: Vector3) -> Vector2 {
+    return .{ p.x, p.z };
 }
 
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     highlighted := ctx.hovered_entity == entity.id;
+
+    p := terrain_position(ctx.terrain, entity.position);
     
     if entity.kind == {
         case .CHARACTER;
-            draw_character(ctx, entity);
+            draw_character(ctx, p);
         case .TREE; 
-            draw_tree(entity.position);
+            draw_tree(p);
         case .ROCK; 
-            draw_rock(entity.position);
+            draw_rock(p);
         case .HOUSE; 
-            draw_house(entity.position);
+            draw_house(p);
         case .SWITCH;
-            draw_switch(entity.position, highlighted);
+            draw_switch(p, highlighted);
         case .LAMP;
-            draw_lamp(entity.position, entity.enabled);
+            draw_lamp(p, entity.enabled);
     }
 }
 
-draw_character :: (ctx: *Render_Context, entity: *Entity) {
-    position := world_to_3d(entity.position);
-
+draw_character :: (ctx: *Render_Context, position: Vector3) {
     rlPushMatrix();
 
     rlTranslatef(position.x, position.y, position.z);
@@ -77,33 +68,28 @@ draw_character :: (ctx: *Render_Context, entity: *Entity) {
     rlPopMatrix();
 }
 
-draw_tree :: (position: Vector2) {
-    root := world_to_3d(position);
-
-    DrawCylinder(root, 0.15, 0.2, 1.5, 8, .{110, 75, 45, 255});
-    DrawCylinder(root + Vector3.{0, 0.8, 0}, 0, 1.0, 2.5, 8, .{65, 110, 65, 255});
+draw_tree :: (p: Vector3) {
+    DrawCylinder(p, 0.15, 0.2, 1.5, 8, .{110, 75, 45, 255});
+    DrawCylinder(p + Vector3.{0, 0.8, 0}, 0, 1.0, 2.5, 8, .{65, 110, 65, 255});
 }
 
-draw_rock :: (position: Vector2) {
-    center := world_to_3d(position);
-    DrawSphere(center, 3.0 / TILE_SIZE, ROCK_COLOR);
+draw_rock :: (p: Vector3) {
+    DrawSphere(p, 0.2, ROCK_COLOR);
 }
 
-draw_house :: (p: Vector2) {
-    center := p + Vector2.{40, 32};
-    
-    draw_box(center, 5, 4, 0.25, GRAY);
-    draw_box(center, 5, 4, 2, BEIGE, 0.25);
-    draw_box(center, 5.5, 4.5, 0.5, MAROON, 2.25);
+draw_house :: (p: Vector3) {
+    draw_box(p, 5, 4, 0.25, GRAY);
+    draw_box(p, 5, 4, 2, BEIGE, 0.25);
+    draw_box(p, 5.5, 4.5, 0.5, MAROON, 2.25);
 }
 
-draw_switch :: (p: Vector2, highlighted := false) {
+draw_switch :: (p: Vector3, highlighted := false) {
     draw_box(p, 0.2, 0.2, 1, DARKBLUE, 0, highlighted);
     draw_box(p, 0.3, 0.3, 0.3, DARKPURPLE, 0.8, highlighted);
-    draw_box(p + Vector2.{2, 0}, 0.2, 0.2, 0.1, RED, 0.9);
+    draw_box(p + Vector3.{0.125, 0, 0}, 0.2, 0.2, 0.1, RED, 0.9, highlighted);
 }
 
-draw_lamp :: (p: Vector2, enabled := false) {
+draw_lamp :: (p: Vector3, enabled := false) {
     draw_box(p, 0.6, 0.6, 0.2, DARKGRAY);
     draw_box(p, 0.5, 0.5, 2.5, LIGHTGRAY);
     color := GRAY;
@@ -112,8 +98,8 @@ draw_lamp :: (p: Vector2, enabled := false) {
     draw_box(p, 1.0, 1.0, 1.0, color, 2.5);
 }
 
-draw_box :: (position: Vector2, width: float, depth: float, height: float, color: Color, base_y := 0.0, highlighted := false) {
-    center := world_to_3d(position, base_y + height * 0.5);
+draw_box :: (position: Vector3, width: float, depth: float, height: float, color: Color, base_y := 0.0, highlighted := false) {
+    center := position + Vector3.{0, base_y + height * 0.5, 0};
 
     DrawCube(center, width, height, depth, color);
     outline_color := Color.{40, 40, 40, 255};
@@ -133,19 +119,46 @@ draw_render_target :: (target: RenderTexture2D) {
     );
 }
 
-draw_tile_outline :: (x: int, y: int, color := WHITE) {
-    px: float = xx x;
-    pz: float = xx y;
+draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
+    cell := terrain_cell(t, x, z);
 
-    h :: 0.02;
+    offset := Vector3.{0, 0.02, 0};
 
-    a := Vector3.{px, h, pz};
-    b := Vector3.{px+1, h, pz};
-    c := Vector3.{px+1, h, pz+1};
-    d := Vector3.{px, h, pz+1};
+    a := cell.a + offset;
+    b := cell.b + offset;
+    c := cell.c + offset;
+    d := cell.d + offset;
 
     DrawLine3D(a, b, color);
     DrawLine3D(b, c, color);
     DrawLine3D(c, d, color);
     DrawLine3D(d, a, color);
+}
+
+draw_terrain :: (terrain: *Terrain, debug_draw := false) {
+    for z: 0 .. terrain.height - 1 {
+        for x: 0 .. terrain.width - 1 {
+            cell := terrain_cell(terrain, x, z);
+
+            material := terrain.materials[cell_index(terrain, x, z)];
+
+            color: Color;
+
+            if #complete material == {
+                case .GRASS; color = GRASS_COLOR;
+                case .DIRT; color = DIRT_COLOR;
+                case .SAND; color = SAND_COLOR;
+                case .ROCK; color = ROCK_COLOR;
+            }
+
+            DrawTriangle3D(cell.a, cell.d, cell.c, color);
+            DrawTriangle3D(cell.a, cell.c, cell.b, color);
+
+            if debug_draw {
+                DrawLine3D(cell.a, cell.b, DARKGREEN);
+                DrawLine3D(cell.a, cell.d, DARKGREEN);
+                DrawLine3D(cell.a, cell.c, DARKGREEN);
+            }
+        }
+    }
 }

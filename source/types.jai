@@ -39,3 +39,11 @@ round :: (x: float64) -> float64 {
     if x >= 0  return floor(x + 0.5);
     return ceil(x - 0.5);
 }
+
+triangle_normal :: inline (a: Vector3, b: Vector3, c: Vector3) -> Vector3 {
+    return normalize(cross(b - a, c - a));
+}
+
+centered_rect :: inline (p: Vector2, width: float, depth: float) -> Rectangle {
+    return .{ p.x - width * 0.5, p.y - depth * 0.5, width, depth };
+}

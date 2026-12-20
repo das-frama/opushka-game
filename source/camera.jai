@@ -30,7 +30,6 @@ handle_camera_input :: (camera: *Game_Camera) {
 
 update_camera :: (game: *Game) {
     camera := *game.camera;
-    player := get_player(game);
     
     focus: Vector2;
     if game.mode == {
@@ -38,7 +37,7 @@ update_camera :: (game: *Game) {
         case .EDITOR; focus = game.editor.position;
     }
     
-    target := world_to_3d(focus);
+    target := terrain_position(*game.world.terrain, focus);
     
     horizontal := camera.distance * cos(camera.pitch);
     
