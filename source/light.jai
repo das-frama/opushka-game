@@ -1,29 +1,39 @@
-Lighting :: struct {
-    azimuth := 225.0;
-    elevation := 35.0;
+Lighting_Shader :: struct {
+    shader: Shader;
 
-    ambient := 0.45;
-    diffuse  := 0.65;
+    loc_sun_direction: s32;
+    loc_ambient: s32;
+    loc_diffuse: s32;
 }
 
-light_intensity :: inline (normal: Vector3, sun: Vector3, ambient: float, diffuse: float) -> float {
-    factor := max(0.0, dot(normal, sun));
-
-    return ambient + diffuse * factor;
-}
-
-shade_color :: inline (color: Color, intensity: float) -> Color {
-    return .{
-        xx clamp(color.r * intensity, 0.0, 255.0),
-        xx clamp(color.g * intensity, 0.0, 255.0),
-        xx clamp(color.b * intensity, 0.0, 255.0),
-        color.a,
-    };
-}
-
-sun_direction :: (light: *Lighting) -> Vector3 {
-    az := light.azimuth * PI / 180.0;
-    el := light.elevation * PI / 180.0;
+sun_direction :: (sun: *Sun) -> Vector3 {
+    az := sun.azimuth * PI / 180.0;
+    el := sun.elevation * PI / 180.0;
 
     return .{ cos(el) * sin(az), sin(el), cos(el) * cos(az) };
+}
+
+init_lighting :: (lighting: *Lighting_Shader) {
+    lighting.shader = LoadShader(
+        "shaders/lighting.vs",
+        "shaders/lighting.fs",
+    );
+
+    shader := lighting.shader;
+    lighting.loc_sun_direction = GetShaderLocation(shader, "sunDirection");
+    lighting.loc_ambient = GetShaderLocation(shader, "ambient");
+    lighting.loc_diffuse = GetShaderLocation(shader, "diffuse");
+}
+
+destroy_lighting :: (lighting: *Lighting_Shader) {
+    UnloadShader(lighting.shader);
+}
+
+update_lighting :: (lighting: *Lighting_Shader, sun: *Sun) {
+    shader := lighting.shader;
+    direction := sun_direction(sun);
+    
+    SetShaderValue(shader, lighting.loc_sun_direction, *direction, .SHADER_UNIFORM_VEC3);
+    SetShaderValue(shader, lighting.loc_ambient, *sun.ambient, .SHADER_UNIFORM_FLOAT);
+    SetShaderValue(shader, lighting.loc_diffuse, *sun.diffuse, .SHADER_UNIFORM_FLOAT);
 }

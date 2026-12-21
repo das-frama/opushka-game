@@ -3,8 +3,6 @@ Editor :: struct {
 
     position: Vector2;
 
-    lighting: *Lighting;
-
     hovered_tile: Vector2i;
     has_hovered_tile: bool;
 
@@ -37,7 +35,6 @@ enter_editor :: (game: *Game) {
 
     game.mode = .EDITOR;
     game.editor.position = player.position;
-    game.editor.lighting = *game.lighting;
 
     game.hovered_entity = INVALID_ENTITY_ID;
 

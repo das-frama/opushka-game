@@ -9,7 +9,6 @@ Game :: struct {
     inspector: Inspector;
 
     resources: Render_Resources;
-    lighting: Lighting;
 
     player_id: Entity_ID;
     hovered_entity: Entity_ID;
@@ -28,6 +27,8 @@ init_game :: (game: *Game) {
     game.player_id = spawn_entity(world, make_character(.{10, 10}, "Player"));
 
     update_camera(game);
+
+    // Shaders.
 }
 
 destroy_game :: (game: *Game) {
@@ -118,22 +119,26 @@ draw_game :: (game: *Game) {
     ctx := Render_Context.{
         camera = *game.camera,
         terrain = *game.world.terrain,
-        lighting = *game.lighting,
+        resources = *game.resources,
         
         hovered_entity = game.hovered_entity,
         debug_draw = game.debug_draw,
     };
     
+    update_lighting(*game.resources.lighting, *game.world.sun);
+    
     BeginTextureMode(game.resources.target);
         ClearBackground(.{180, 200, 220, 255});
  
         BeginMode3D(game.camera.base);
-            draw_terrain(*game.world.terrain);
+            draw_terrain(*ctx);
             DrawGrid(180, 1);
 
-            for *game.world.entities {
-                draw_entity(*ctx, it);
-            }
+            BeginShaderMode(ctx.resources.lighting.shader);
+                for *game.world.entities {
+                    draw_entity(*ctx, it);
+                }
+            EndShaderMode();
 
             selected := find_entity(*game.world, game.inspector.selected);
             if selected {
@@ -158,7 +163,7 @@ draw_game :: (game: *Game) {
         draw_render_target(game.resources.target);
 
         if game.mode == .EDITOR {
-            draw_editor_ui(*game.editor);
+            draw_editor_ui(*game.editor, *game.world.sun);
         } else {
             draw_ui(game);
         }
@@ -210,9 +215,12 @@ load_render_resources :: (resources: *Render_Resources) {
     SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
 
     resources.font = load_font();
+    
+    init_lighting(*resources.lighting);
 }
 
 unload_render_resources :: (resources: *Render_Resources) {
+    destroy_lighting(*resources.lighting);
     UnloadFont(resources.font);
     UnloadRenderTexture(resources.target);
 }

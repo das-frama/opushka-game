@@ -8,7 +8,7 @@ ROCK_COLOR   :: Color.{180, 180, 180, 255};
 Render_Context :: struct {
     camera: *Game_Camera;
     terrain: *Terrain;
-    lighting: *Lighting;
+    resources: *Render_Resources;
     
     hovered_entity: Entity_ID;
     debug_draw: bool;
@@ -17,6 +17,7 @@ Render_Context :: struct {
 Render_Resources :: struct {
     target: RenderTexture2D;
     font: Font;
+    lighting: Lighting_Shader;
 }
 
 world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
@@ -136,6 +137,11 @@ draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
     DrawLine3D(d, a, color);
 }
 
-draw_terrain :: (terrain: *Terrain) {
-    DrawMesh(terrain.mesh, terrain.material, MatrixIdentity());
+draw_terrain :: (ctx: *Render_Context) {
+    terrain := ctx.terrain;
+    
+    material := terrain.material;
+    material.shader = ctx.resources.lighting.shader;
+
+    DrawMesh(terrain.mesh, material, MatrixIdentity());
 }

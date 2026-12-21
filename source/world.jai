@@ -1,8 +1,17 @@
 World :: struct {
     terrain: Terrain;
+    sun: Sun;
     
     entities: [..]Entity;
     next_entity_id: u32 = 1;
+}
+
+Sun :: struct {
+    azimuth := 45.0;
+    elevation := 35.0;
+
+    ambient := 0.45;
+    diffuse := 0.35;
 }
 
 init_world :: (world: *World) {

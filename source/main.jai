@@ -38,10 +38,10 @@ main :: () {
     SetTargetFPS(60);
 
     random_seed(2);
-    
+
     init_game(*game);
     defer destroy_game(*game);
-
+    
     while !WindowShouldClose() {
         dt := GetFrameTime();
 

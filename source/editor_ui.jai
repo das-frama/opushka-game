@@ -1,6 +1,6 @@
 EDITOR_PANEL_WIDTH :: 240;
 
-draw_editor_ui :: (editor: *Editor) {
+draw_editor_ui :: (editor: *Editor, sun: *Sun) {
     DrawRectangleLinesEx(get_viewport(), 10.0, GOLD);
     
     GuiPanel(editor_panel_bounds(), "OPUSHKA EDITOR");
@@ -29,21 +29,18 @@ draw_editor_ui :: (editor: *Editor) {
 
     editor.brush_radius = xx round(radius);
 
-    GuiGroupBox(.{10, 380, 220, 220 }, "Lighting");
-    
-    GuiLabel(.{20, 395, 200, 20}, "Azimuth");
-    GuiSliderBar(.{20, 415, 200, 20}, null, null, *editor.lighting.azimuth, 0, 360);
-    
-    GuiLabel(.{20, 445, 200, 20}, "Elevation");
-    GuiSliderBar(.{20, 464, 200, 20}, null, null, *editor.lighting.elevation, 0, 90);
-    
-    GuiLabel(.{20, 495, 200, 20}, "Ambient");
-    GuiSliderBar(.{20, 515, 200, 20}, null, null, *editor.lighting.ambient, 0, 1);
-    
-    GuiLabel(.{20, 545, 200, 20}, "Diffuse");
-    GuiSliderBar(.{20, 565, 200, 20}, null, null, *editor.lighting.diffuse, 0, 1.5);
+    editor_draw_sun_controls(sun);
 }
 
 editor_panel_bounds :: () -> Rectangle {
     return .{0, 0, EDITOR_PANEL_WIDTH, xx GetScreenHeight()};
+}
+
+editor_draw_sun_controls :: (sun: *Sun) {
+    GuiGroupBox(.{10, 380, 220, 140 }, "Sun");
+    
+    GuiSliderBar(.{60, 400, 160, 20}, "Azimuth", null, *sun.azimuth, 0, 360);
+    GuiSliderBar(.{60, 425, 160, 20}, "Elevation", null, *sun.elevation, 0, 90);
+    GuiSliderBar(.{60, 450, 160, 20}, "Ambient", null, *sun.ambient, 0, 1);
+    GuiSliderBar(.{60, 475, 160, 20}, "Diffuse", null, *sun.diffuse, 0, 1.5);
 }

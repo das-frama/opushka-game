@@ -37,7 +37,6 @@ init_terrain :: (terrain: *Terrain, width: int, height: int) {
     }
 
     terrain.material = LoadMaterialDefault();
-    terrain.material.shader = LoadShader("shaders/terrain.vs", "shaders/terrain.fs");
 }
 
 destroy_terrain :: (terrain: *Terrain) {
