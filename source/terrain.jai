@@ -1,10 +1,14 @@
 Terrain :: struct {
     width, height: int;
-    heights: []float;
-
     cell_size := 1.0;
     
+    heights: []float;
     materials: []Terrain_Material;
+
+    mesh: Mesh;
+    material: Material;
+
+    dirty: bool;
 }
 
 Terrain_Cell :: struct {
@@ -31,9 +35,15 @@ init_terrain :: (terrain: *Terrain, width: int, height: int) {
     for *terrain.heights {
         it.* = 1.0;
     }
+
+    terrain.material = LoadMaterialDefault();
+    terrain.material.shader = LoadShader("shaders/terrain.vs", "shaders/terrain.fs");
 }
 
 destroy_terrain :: (terrain: *Terrain) {
+    UnloadMaterial(terrain.material);
+    UnloadMesh(terrain.mesh);
+    
     array_free(terrain.materials);
     array_free(terrain.heights);
 }
@@ -142,4 +152,65 @@ is_terrain_walkable :: (t: *Terrain, bounds: Rectangle) -> bool {
     }
 
     return true;
+}
+
+build_terrain_mesh :: (terrain: *Terrain) {
+    mesh := *terrain.mesh;
+
+    mesh.triangleCount = xx (terrain.width * terrain.height * 2);
+    mesh.vertexCount = mesh.triangleCount * 3;
+
+    mesh.vertices = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
+    mesh.normals = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
+    mesh.colors = xx MemAlloc(xx (mesh.vertexCount * 4 * size_of(u8)));
+    
+    index := 0;
+    for z: 0 .. terrain.height-1 {
+        for x: 0..terrain.width-1 {
+            cell := terrain_cell(terrain, x, z);
+            material := terrain.materials[cell_index(terrain, x, z)];
+            color := terrain_material_color(material);
+
+            write_triangle(mesh, index+0, cell.a, cell.d, cell.c, color);
+            write_triangle(mesh, index+3, cell.a, cell.c, cell.b, color);
+
+            index += 6;
+        }
+    }
+
+    assert(index == mesh.vertexCount);
+
+    UploadMesh(mesh, true);
+}
+
+terrain_material_color :: (material: Terrain_Material) -> Color {
+    if #complete material == {
+        case .GRASS; return GRASS_COLOR;
+        case .DIRT; return DIRT_COLOR;
+        case .SAND; return SAND_COLOR;
+        case .ROCK; return ROCK_COLOR;
+    }
+} 
+
+write_triangle :: (mesh: *Mesh, index: int, a: Vector3, b: Vector3, c: Vector3, color: Color) {
+    normal := triangle_normal(a, b, c);
+
+    write_vertex(mesh, index + 0, a, normal, color);
+    write_vertex(mesh, index + 1, b, normal, color);
+    write_vertex(mesh, index + 2, c, normal, color);
+}
+
+write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, color: Color) {
+    mesh.vertices[index * 3 + 0] = position.x;
+    mesh.vertices[index * 3 + 1] = position.y;
+    mesh.vertices[index * 3 + 2] = position.z;
+    
+    mesh.normals[index * 3 + 0] = normal.x;
+    mesh.normals[index * 3 + 1] = normal.y;
+    mesh.normals[index * 3 + 2] = normal.z;
+    
+    mesh.colors[index * 4 + 0] = color.r;
+    mesh.colors[index * 4 + 1] = color.g;
+    mesh.colors[index * 4 + 2] = color.b;
+    mesh.colors[index * 4 + 3] = color.a;
 }

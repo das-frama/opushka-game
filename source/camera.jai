@@ -3,15 +3,14 @@ Game_Camera :: struct {
     base.position = .{20, 20, 20};
     base.target = .{0, 0, 0};
     base.up = .{0, 1, 0};
-    base.fovy = 20;
-    // base.projection = .CAMERA_ORTHOGRAPHIC;
+    base.fovy = 35;
+    base.projection = .CAMERA_PERSPECTIVE;
     
     yaw := PI / 4;
-    pitch := PI / 6;
+    pitch := PI / 5;
     distance := 30.0;
     
     sensitivity := 0.005;
-    zoom := 20.0;
 }
 
 handle_camera_input :: (camera: *Game_Camera) {
@@ -24,8 +23,8 @@ handle_camera_input :: (camera: *Game_Camera) {
     }
     
     // Зум камеры.
-    camera.zoom -= GetMouseWheelMove() * 1.5;
-    camera.zoom = clamp(camera.zoom, 5.0, 60.0);
+    camera.distance -= GetMouseWheelMove() * 2.0;
+    camera.distance = clamp(camera.distance, 5.0, 80.0);
 }
 
 update_camera :: (game: *Game) {
@@ -49,5 +48,4 @@ update_camera :: (game: *Game) {
 
     camera.position = target + offset;
     camera.target = target;
-    camera.fovy = camera.zoom;
 }

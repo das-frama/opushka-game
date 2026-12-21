@@ -136,41 +136,6 @@ draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
     DrawLine3D(d, a, color);
 }
 
-draw_terrain :: (ctx: *Render_Context) {
-    terrain := ctx.terrain;
-    light := ctx.lighting;
-
-    sun := sun_direction(light);
-    
-    for z: 0 .. terrain.height - 1 {
-        for x: 0 .. terrain.width - 1 {
-            cell := terrain_cell(terrain, x, z);
-
-            material := terrain.materials[cell_index(terrain, x, z)];
-
-            color: Color;
-
-            if #complete material == {
-                case .GRASS; color = GRASS_COLOR;
-                case .DIRT; color = DIRT_COLOR;
-                case .SAND; color = SAND_COLOR;
-                case .ROCK; color = ROCK_COLOR;
-            }
-
-            n1 := triangle_normal(cell.a, cell.d, cell.c);
-            n2 := triangle_normal(cell.a, cell.c, cell.b);
-
-            i1 := light_intensity(n1, sun, light.ambient, light.diffuse);
-            i2 := light_intensity(n2, sun, light.ambient, light.diffuse);
-
-            DrawTriangle3D(cell.a, cell.d, cell.c, shade_color(color, i1));
-            DrawTriangle3D(cell.a, cell.c, cell.b, shade_color(color, i2));
-
-            if ctx.debug_draw {
-                DrawLine3D(cell.a, cell.b, DARKGREEN);
-                DrawLine3D(cell.a, cell.d, DARKGREEN);
-                DrawLine3D(cell.a, cell.c, DARKGREEN);
-            }
-        }
-    }
+draw_terrain :: (terrain: *Terrain) {
+    DrawMesh(terrain.mesh, terrain.material, MatrixIdentity());
 }

@@ -24,7 +24,6 @@ init_game :: (game: *Game) {
     world := *game.world;
 
     init_world(world);
-    build_village(world);
 
     game.player_id = spawn_entity(world, make_character(.{10, 10}, "Player"));
 
@@ -129,7 +128,7 @@ draw_game :: (game: *Game) {
         ClearBackground(.{180, 200, 220, 255});
  
         BeginMode3D(game.camera.base);
-            draw_terrain(*ctx);
+            draw_terrain(*game.world.terrain);
             DrawGrid(180, 1);
 
             for *game.world.entities {

@@ -7,6 +7,8 @@ World :: struct {
 
 init_world :: (world: *World) {
     init_terrain(*world.terrain, 96, 72);
+    build_village(world);
+    build_terrain_mesh(*world.terrain);
 }
 
 destroy_world :: (world: *World) {
@@ -28,6 +30,9 @@ build_village :: (world: *World) {
     add_hill(terrain, .{20, 20}, 4.0, 6.0);
     add_hill(terrain, .{30, 25}, 2.0, 5.0);
     add_hill(terrain, .{45, 40}, -3.0, 8.0);
+
+    array_add(*world.entities, make_tree(.{20, 20}));
+    array_add(*world.entities, make_house(.{40, 30}));
 }
 
 can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
