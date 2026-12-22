@@ -9,6 +9,7 @@ Editor :: struct {
     brush_radius := 2;
     brush_strength := 1.0;
     brush_tiles: [..]Vector2i;
+    flatten_height: float;
 
     selected_material: Terrain_Material;
     selected_kind: Entity_Kind;
@@ -136,21 +137,33 @@ draw_editor :: (editor: *Editor, terrain: *Terrain) {
 paint_terrain :: (editor: *Editor, terrain: *Terrain) {
     for tile: editor.brush_tiles {
         index := cell_index(terrain, tile.x, tile.y);
+        if terrain.materials[index] == editor.selected_material continue;
+        
         terrain.materials[index] = editor.selected_material;
+        terrain.dirty = true;
     }
 }
 
-apply_editor_tool :: (game: *Game) {
+apply_editor_tool :: (game: *Game, dt: float) {
     editor := *game.editor;
     terrain := *game.world.terrain;
 
     if !editor.has_hovered_tile return;
+    if editor.ui_captured_mouse return;
+    if !IsMouseButtonDown(MOUSE_LEFT_BUTTON) return;
+
+    if editor.tool == .FLATTEN && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
+        editor.flatten_height = editor.hit_position.y;
+    }
 
     if editor.tool == {
         case .PAINT_TERRAIN;
-            if IsMouseButtonDown(MOUSE_LEFT_BUTTON) {
-                paint_terrain(editor, terrain);
-            }
+            paint_terrain(editor, terrain);
+        case .RAISE; #through;
+        case .LOWER; #through;
+        case .FLATTEN; #through;
+        case .SMOOTH;
+            sculpt_terrain(editor, terrain, dt);
     }
 }
 
@@ -179,4 +192,72 @@ update_brush :: (editor: *Editor, terrain: *Terrain) {
 
 inside_brush :: inline (dx: int, dy: int, radius: int) -> bool {
     return dx*dx + dy*dy <= radius*radius;
+}
+
+sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
+    center := editor.hit_position;
+    radius := max(1.0, cast(float) editor.brush_radius);
+    strength := editor.brush_strength;
+
+    size := terrain.cell_size;
+
+    min_x := max(0, cast(int) ceil((center.x - radius) / size));
+    max_x := min(terrain.width, cast(int) floor((center.x + radius) / size));
+    min_z := max(0, cast(int) ceil((center.z - radius) / size));
+    max_z := min(terrain.height, cast(int) floor((center.z + radius) / size));
+
+    new_heights := NewArray(terrain.heights.count, float,, allocator = temp);
+    for height, index: terrain.heights {
+        new_heights[index] = height;
+    }
+
+    changed := false;
+
+    for z: min_z .. max_z {
+        for x: min_x .. max_x {
+            p := terrain_vertex(terrain, x, z);
+
+            dx := p.x - center.x;
+            dz := p.z - center.z;
+
+            distance := sqrt(dx*dx + dz*dz);
+            if distance >= radius continue;
+
+            t := distance / radius;
+            weight := 1.0 - t*t * (3.0 - 2.0 * t);
+
+            index := vertex_index(terrain, x, z);
+
+            height := terrain.heights[index];
+            new_height := height;
+
+            amount := strength * weight * dt;
+            if editor.tool == {
+                case .RAISE; 
+                    new_height += amount;
+                case .LOWER;
+                    new_height -= amount;
+                case .SMOOTH;
+                    average := average_height(terrain, x, z);
+                    factor := clamp(amount, 0.0, 1.0);
+                    new_height += (average - height) * factor;
+                case .FLATTEN;
+                    factor := clamp(amount, 0.0, 1.0);
+                    new_height += (editor.flatten_height - height) * factor;
+            }
+
+            if new_height == height continue;
+
+            new_heights[index] = new_height;
+            changed = true;
+        }
+    }
+
+    if changed {
+        for height, index: new_heights {
+            terrain.heights[index] = height;
+        }
+
+        terrain.dirty = true;
+    }
 }

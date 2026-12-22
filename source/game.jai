@@ -59,7 +59,7 @@ update_game :: (game: *Game, dt: float) {
     if game.mode == .EDITOR {
         update_editor_hover(game);
         update_brush(*game.editor, *game.world.terrain);
-        apply_editor_tool(game);
+        apply_editor_tool(game, dt);
     }
 }
 

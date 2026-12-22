@@ -163,6 +163,24 @@ build_terrain_mesh :: (terrain: *Terrain) {
     mesh.normals = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
     mesh.colors = xx MemAlloc(xx (mesh.vertexCount * 4 * size_of(u8)));
     
+    fill_terrain_mesh(terrain);
+    
+    UploadMesh(*terrain.mesh, true);
+}
+
+update_terrain_mesh :: (terrain: *Terrain) {
+    fill_terrain_mesh(terrain);
+
+    mesh := terrain.mesh;
+    
+    UpdateMeshBuffer(mesh, 0, mesh.vertices, xx (mesh.vertexCount * 3 * size_of(float)), 0);
+    UpdateMeshBuffer(mesh, 2, mesh.normals, xx (mesh.vertexCount * 3 * size_of(float)), 0);
+    UpdateMeshBuffer(mesh, 3, mesh.colors, xx (mesh.vertexCount * 4 * size_of(u8)), 0);
+}
+
+fill_terrain_mesh :: (terrain: *Terrain) {
+    mesh := *terrain.mesh;
+    
     index := 0;
     for z: 0 .. terrain.height-1 {
         for x: 0..terrain.width-1 {
@@ -176,10 +194,8 @@ build_terrain_mesh :: (terrain: *Terrain) {
             index += 6;
         }
     }
-
+    
     assert(index == mesh.vertexCount);
-
-    UploadMesh(mesh, true);
 }
 
 terrain_material_color :: (material: Terrain_Material) -> Color {
@@ -212,4 +228,24 @@ write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, co
     mesh.colors[index * 4 + 1] = color.g;
     mesh.colors[index * 4 + 2] = color.b;
     mesh.colors[index * 4 + 3] = color.a;
+}
+
+average_height :: (terrain: *Terrain, x: int, z: int) -> float {
+    sum: float;
+    count := 0;
+
+    for dz : -1 .. 1 {
+        for dx : -1 .. 1 {
+            nx := x + dx;
+            nz := z + dz;
+
+            if !vertex_in_bounds(terrain, nx, nz) continue;
+            
+            index := vertex_index(terrain, nx, nz);
+            sum += terrain.heights[index];
+            count += 1;
+        }
+    }
+
+    return sum / cast(float) count;
 }

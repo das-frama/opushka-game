@@ -143,5 +143,9 @@ draw_terrain :: (ctx: *Render_Context) {
     material := terrain.material;
     material.shader = ctx.resources.lighting.shader;
 
+    if terrain.dirty {
+        update_terrain_mesh(terrain);
+    }
+    
     DrawMesh(terrain.mesh, material, MatrixIdentity());
 }
