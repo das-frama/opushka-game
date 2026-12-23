@@ -1,6 +1,4 @@
-Entity_ID :: #type,distinct u32;
-
-INVALID_ENTITY_ID :: cast(Entity_ID) 0;
+INVALID_ENTITY_ID :: Entity_ID.{0, 0};
 
 Entity_Kind :: enum u8 {
     NONE;
@@ -66,20 +64,11 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
 
     return .{};
 }
-
-find_entity :: (world: *World, id: Entity_ID) -> *Entity {
-    for *world.entities {
-        if it.id == id return it;
-    }
-
-    return null;
-}
-
 find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := 1.5) -> *Entity {
     nearest: *Entity;
     nearest_distance_sq := radius * radius;
     
-    for *world.entities {
+    for *world.storage.entities {
         if it.id == exclude continue;
         if (it.flags & flags) != flags continue;
         
@@ -99,22 +88,11 @@ interact :: (world: *World, entity: *Entity) {
     if entity.kind == .SWITCH {
         entity.enabled = !entity.enabled;
 
-        target := find_entity(world, entity.target);
+        target := find_entity(*world.storage, entity.target);
         if target && target.kind == .LAMP {
             target.enabled = entity.enabled;
         }
     }
-}
-
-spawn_entity :: (world: *World, entity: Entity) -> Entity_ID {
-    o := entity;
-    
-    o.id = cast(Entity_ID) world.next_entity_id;
-    world.next_entity_id += 1;
-
-    array_add(*world.entities, o);
-
-    return o.id;
 }
 
 make_character :: (position: Vector2, name: string) -> Entity {

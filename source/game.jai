@@ -24,11 +24,9 @@ init_game :: (game: *Game) {
 
     init_world(world);
 
-    game.player_id = spawn_entity(world, make_character(.{10, 10}, "Player"));
+    game.player_id = spawn_entity(*world.storage, make_character(.{10, 10}, "Player"));
 
     update_camera(game);
-
-    // Shaders.
 }
 
 destroy_game :: (game: *Game) {
@@ -135,14 +133,14 @@ draw_game :: (game: *Game) {
             DrawGrid(180, 1);
 
             BeginShaderMode(ctx.resources.lighting.shader);
-                for *game.world.entities {
+                for *game.world.storage.entities {
                     draw_entity(*ctx, it);
                 }
             EndShaderMode();
 
-            selected := find_entity(*game.world, game.inspector.selected);
+            selected := find_entity(*game.world.storage, game.inspector.selected);
             if selected {
-                target := find_entity(*game.world, selected.target);
+                target := find_entity(*game.world.storage, selected.target);
                 if target {
                     a := world_to_3d(selected.position, 1.0);
                     b := world_to_3d(target.position, 1.0);
@@ -171,7 +169,7 @@ draw_game :: (game: *Game) {
 }
 
 get_player :: (game: *Game) -> *Entity {
-    return find_entity(*game.world, game.player_id);
+    return find_entity(*game.world.storage, game.player_id);
 }
 
 FONT_SIZE :: 20;

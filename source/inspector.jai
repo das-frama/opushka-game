@@ -83,7 +83,7 @@ handle_inspector_input :: (inspector: *Inspector) {
 draw_inspector :: (game: *Game) {
     inspector := *game.inspector;
 
-    entity := find_entity(*game.world, inspector.selected);
+    entity := find_entity(*game.world.storage, inspector.selected);
     if !entity return;
     
     ui := UI.{
@@ -106,7 +106,7 @@ draw_inspector :: (game: *Game) {
     ui_property(*ui, "Включён", tprint("%", entity.enabled));
     
     if ui_entity_reference(*ui, *game.world, "Цель", entity.target) {
-        if find_entity(*game.world, entity.target) {
+        if find_entity(*game.world.storage, entity.target) {
             inspector_follow(inspector, entity.target);
         }
     }

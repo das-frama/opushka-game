@@ -41,7 +41,7 @@ ui_space :: (ui: *UI, height := 12.0) {
 }
 
 ui_entity_reference :: (ui: *UI, world: *World, label: string, id: Entity_ID) -> bool {
-    entity_target := find_entity(world, id);
+    entity_target := find_entity(*world.storage, id);
     if !entity_target return false;
     
     index := ui.item_index;

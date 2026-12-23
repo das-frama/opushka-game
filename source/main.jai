@@ -12,6 +12,7 @@
 #load "terrain.jai";
 #load "world.jai";
 #load "entities.jai";
+#load "entity_storage.jai";
 #load "ui.jai";
 #load "editor.jai";
 #load "editor_ui.jai";
@@ -26,6 +27,11 @@ WINDOW_WIDTH  :: VIRTUAL_WIDTH * WINDOW_SCALE;
 WINDOW_HEIGHT :: VIRTUAL_HEIGHT * WINDOW_SCALE;
 
 main :: () {
+    #run {
+        storage: Entity_Storage;
+        test_entity_storage(*storage);
+    }
+    
     game: Game;
     SetConfigFlags(.FLAG_WINDOW_RESIZABLE | .FLAG_WINDOW_HIGHDPI);
     

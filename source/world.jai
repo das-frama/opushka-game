@@ -2,8 +2,7 @@ World :: struct {
     terrain: Terrain;
     sun: Sun;
     
-    entities: [..]Entity;
-    next_entity_id: u32 = 1;
+    storage: Entity_Storage;
 }
 
 Sun :: struct {
@@ -21,12 +20,12 @@ init_world :: (world: *World) {
 }
 
 destroy_world :: (world: *World) {
-    array_free(world.entities);
+    destroy_all_entities(*world.storage);
     destroy_terrain(*world.terrain);
 }
 
 update_world :: (world: *World, dt: float) {
-    for *world.entities {
+    for *world.storage.entities {
         if (it.flags & .MOVABLE) != 0 {
             move_entity(world, it, dt);
         }
@@ -40,8 +39,8 @@ build_village :: (world: *World) {
     add_hill(terrain, .{30, 25}, 2.0, 5.0);
     add_hill(terrain, .{45, 40}, -3.0, 8.0);
 
-    array_add(*world.entities, make_tree(.{20, 20}));
-    array_add(*world.entities, make_house(.{40, 30}));
+    spawn_entity(*world.storage, make_tree(.{20, 20}));
+    spawn_entity(*world.storage, make_house(.{40, 30}));
 }
 
 can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
@@ -49,7 +48,7 @@ can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
     
     if !is_terrain_walkable(*world.terrain, bounds) return false;
     
-    for *world.entities {
+    for *world.storage.entities {
        if it.id == entity.id continue;
        if (it.flags & .COLLIDABLE) == 0 continue;
 
