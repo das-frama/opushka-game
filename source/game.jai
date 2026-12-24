@@ -1,6 +1,8 @@
 SIMULATION_HZ :: 60;
 FIXED_DT :: 1.0 / SIMULATION_HZ;
 
+INTERACTION_RADIUS :: 1.5;
+
 Game_Mode :: enum {
     PLAY;
     EDITOR;
@@ -40,8 +42,7 @@ init_game :: (game: *Game) {
 
     init_world(world);
 
-    game.player_id = spawn_entity(*world.storage, make_character(.{10, 10}, "Player"));
-
+    game.player_id = spawn_entity(*world.storage, make_character(.{30, 30}, "Player"));
     update_camera(game);
 }
 
@@ -96,6 +97,11 @@ fixed_update :: (game: *Game, dt: float) {
 
     player.direction = game.input.movement;
 
+    for *game.world.storage.entities {
+        if it.id == game.player_id continue;
+
+        update_npc(*game.world, it, dt);
+    }
     update_world(*game.world, dt);
     update_interaction(game);
 }
@@ -149,14 +155,13 @@ update_interaction :: (game: *Game) {
     world := *game.world;
     player := get_player(game);
     
-
     interactable := find_nearest_entity(world, player.position, .INTERACTABLE, player.id);
     if !interactable return;
     
     game.hovered_entity = interactable.id;
 
     if game.input.interact_pressed {
-        interact(world, interactable);
+        interact(world, player, interactable);
     }
 }
 
@@ -299,4 +304,43 @@ screen_to_virtual :: (position: Vector2) -> Vector2 {
         (position.x - viewport.x) * VIRTUAL_WIDTH  / viewport.width,
         (position.y - viewport.y) * VIRTUAL_HEIGHT / viewport.height,
     };
+}
+
+update_npc :: (world: *World, entity: *Entity, dt: float) {
+    entity.direction = .{};
+    if entity.npc_state == .IDLE {
+        if entity.next_action >= entity.actions.count return;
+        
+        action := entity.actions[entity.next_action];
+        entity.target = action.target;
+        entity.npc_state = action.state;
+        entity.next_action += 1;
+    }
+    
+    target := find_entity(*world.storage, entity.target);
+    if target == null {
+        entity.npc_state = .IDLE;
+        return;
+    }
+    
+    if #complete entity.npc_state == {
+        case .IDLE;
+            return;
+            
+        case .MOVING;
+            destination := target.position;
+            delta := destination - entity.position;
+            distance := length(delta);
+            step := entity.speed * dt;
+            
+            if distance > INTERACTION_RADIUS && step > 0 {
+                entity.direction = delta / max(distance, step);
+            } else if distance <= INTERACTION_RADIUS {
+                entity.npc_state = .IDLE;
+            }
+        
+        case .INTERACTING;
+            interact(world, entity, target);
+            entity.npc_state = .IDLE;
+    }
 }

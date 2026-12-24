@@ -29,6 +29,9 @@ Entity :: struct {
     
     // Состояние
     enabled: bool;
+    npc_state: NPC_State = .IDLE;
+    actions: [..]NPC_Action;
+    next_action: int;
     
     // Связи
     target: Entity_ID;
@@ -39,6 +42,17 @@ Entity_Flags :: enum_flags u32 {
     INTERACTABLE;
     INSPECTABLE;
     MOVABLE;
+}
+
+NPC_State :: enum u8 {
+    IDLE;
+    MOVING;
+    INTERACTING;
+}
+
+NPC_Action :: struct {
+    state: NPC_State;
+    target: Entity_ID;
 }
 
 entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
@@ -86,15 +100,25 @@ find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, e
     return nearest;
 }
 
-interact :: (world: *World, entity: *Entity) {
-    if entity.kind == .SWITCH {
-        entity.enabled = !entity.enabled;
+interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
+    if actor.id == target.id return false;
+    if (target.flags & .INTERACTABLE) == 0 return false;
+    
+    delta := actor.position - target.position;
+    distance := delta.x*delta.x + delta.y*delta.y;
+    if distance > INTERACTION_RADIUS return false;
+    
+    if target.kind == .SWITCH {
+        target.enabled = !target.enabled;
 
-        target := find_entity(*world.storage, entity.target);
-        if target && target.kind == .LAMP {
-            target.enabled = entity.enabled;
+        lamp := find_entity(*world.storage, target.target);
+        if lamp && lamp.kind == .LAMP {
+            lamp.enabled = target.enabled;
+            return true;
         }
     }
+
+    return false;
 }
 
 make_character :: (position: Vector2, name: string) -> Entity {

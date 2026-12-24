@@ -40,8 +40,19 @@ build_village :: (world: *World) {
     add_hill(terrain, .{30, 25}, 2.0, 5.0);
     add_hill(terrain, .{45, 40}, -3.0, 8.0);
 
-    spawn_entity(*world.storage, make_tree(.{20, 20}));
+    tree_id := spawn_entity(*world.storage, make_tree(.{20, 20}));
     spawn_entity(*world.storage, make_house(.{40, 30}));
+    
+    lamp_id := spawn_entity(*world.storage, make_lamp(.{40, 40}));
+    switch_id := spawn_entity(*world.storage, make_switch(.{50, 50}, lamp_id));
+    
+    ezh := make_character(.{35, 30}, "Ezh");
+    ezh.target = lamp_id;
+    array_add(*ezh.actions, .{ .MOVING, switch_id });
+    array_add(*ezh.actions, .{ .INTERACTING, switch_id });
+    array_add(*ezh.actions, .{ .MOVING, tree_id });
+    
+    spawn_entity(*world.storage, ezh);
 }
 
 can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
