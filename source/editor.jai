@@ -32,6 +32,7 @@ Editor_Tool :: enum {
 }
 
 enter_editor :: (game: *Game) {
+    game.input = .{};
     player := get_player(game);
 
     game.mode = .EDITOR;

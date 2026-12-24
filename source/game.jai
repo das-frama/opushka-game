@@ -1,3 +1,6 @@
+SIMULATION_HZ :: 60;
+FIXED_DT :: 1.0 / SIMULATION_HZ;
+
 Game_Mode :: enum {
     PLAY;
     EDITOR;
@@ -8,6 +11,8 @@ Game :: struct {
     camera: Game_Camera;
     inspector: Inspector;
 
+    input: Player_Input;
+
     resources: Render_Resources;
 
     player_id: Entity_ID;
@@ -17,6 +22,17 @@ Game :: struct {
 
     mode: Game_Mode;
     editor: Editor;
+
+    alpha: float;
+    accumulator: float64;
+    tick_count: int;
+    elapsed: float64;
+    tps: float;
+}
+
+Player_Input :: struct {
+    movement: Vector2;
+    interact_pressed: bool;
 }
 
 init_game :: (game: *Game) {
@@ -42,12 +58,19 @@ update_game :: (game: *Game, dt: float) {
     }
     
     handle_camera_input(*game.camera);
-
+    
     if #complete game.mode == {
         case .PLAY;
             handle_input(game);
-            update_world(*game.world, dt);
-            update_interaction(game);
+
+            game.accumulator += dt;
+            while game.accumulator >= FIXED_DT {
+                fixed_update(game, FIXED_DT);
+                game.accumulator -= FIXED_DT;
+                game.tick_count += 1;
+            }
+            game.alpha = xx (game.accumulator / FIXED_DT);
+            
         case .EDITOR;
             update_editor(game, dt);
     }
@@ -59,15 +82,31 @@ update_game :: (game: *Game, dt: float) {
         update_brush(*game.editor, *game.world.terrain);
         apply_editor_tool(game, dt);
     }
+
+    game.elapsed += dt;
+    if game.elapsed >= 1.0 {
+        game.tps = xx (game.tick_count / game.elapsed);
+        game.tick_count = 0;
+        game.elapsed = 0;
+    }
+}
+
+fixed_update :: (game: *Game, dt: float) {
+    player := get_player(game);
+
+    player.direction = game.input.movement;
+
+    update_world(*game.world, dt);
+    update_interaction(game);
 }
 
 handle_input :: (game: *Game) {
-    player := get_player(game);
-
-    player.direction = .{};
-
+    input := *game.input;
+    
+    input.movement = .{};
     if IsKeyPressed(.KEY_TAB) {
         toggle_inspector(game);
+        input.interact_pressed = false;
         return;
     } 
     
@@ -76,7 +115,11 @@ handle_input :: (game: *Game) {
         return;
     }
 
-    player.direction = movement_direction(game.camera.yaw);
+    input.movement = movement_direction(game.camera.yaw);
+    
+    if IsKeyPressed(.KEY_E) {
+        input.interact_pressed = true;
+    }
 }
 
 movement_direction :: (yaw: float) -> Vector2 {
@@ -97,19 +140,23 @@ movement_direction :: (yaw: float) -> Vector2 {
 }
 
 update_interaction :: (game: *Game) {
+    defer game.input.interact_pressed = false;
+    
+    game.hovered_entity = INVALID_ENTITY_ID;
+    
     if game.inspector.opened return;
     
     world := *game.world;
     player := get_player(game);
     
-    game.hovered_entity = INVALID_ENTITY_ID;
 
-    interactable := find_nearest_entity(*game.world, player.position, .INTERACTABLE, player.id);
-    if interactable {
-        game.hovered_entity = interactable.id;
-        if IsKeyPressed(.KEY_E) {
-            interact(world, interactable);
-        }
+    interactable := find_nearest_entity(world, player.position, .INTERACTABLE, player.id);
+    if !interactable return;
+    
+    game.hovered_entity = interactable.id;
+
+    if game.input.interact_pressed {
+        interact(world, interactable);
     }
 }
 
@@ -121,6 +168,8 @@ draw_game :: (game: *Game) {
         
         hovered_entity = game.hovered_entity,
         debug_draw = game.debug_draw,
+
+        alpha = game.alpha,
     };
     
     update_lighting(*game.resources.lighting, *game.world.sun);
@@ -165,6 +214,9 @@ draw_game :: (game: *Game) {
         } else {
             draw_ui(game);
         }
+
+        DrawFPS(10, 10);
+        draw_tps(game.tps, .{10, 30});
     EndDrawing();
 }
 

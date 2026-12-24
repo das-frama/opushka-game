@@ -27,6 +27,7 @@ destroy_world :: (world: *World) {
 update_world :: (world: *World, dt: float) {
     for *world.storage.entities {
         if (it.flags & .MOVABLE) != 0 {
+            it.previous_position = it.position;
             move_entity(world, it, dt);
         }
     }

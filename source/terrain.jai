@@ -166,6 +166,8 @@ build_terrain_mesh :: (terrain: *Terrain) {
     fill_terrain_mesh(terrain);
     
     UploadMesh(*terrain.mesh, true);
+
+    terrain.dirty = false;
 }
 
 update_terrain_mesh :: (terrain: *Terrain) {
@@ -176,6 +178,8 @@ update_terrain_mesh :: (terrain: *Terrain) {
     UpdateMeshBuffer(mesh, 0, mesh.vertices, xx (mesh.vertexCount * 3 * size_of(float)), 0);
     UpdateMeshBuffer(mesh, 2, mesh.normals, xx (mesh.vertexCount * 3 * size_of(float)), 0);
     UpdateMeshBuffer(mesh, 3, mesh.colors, xx (mesh.vertexCount * 4 * size_of(u8)), 0);
+
+    terrain.dirty = false;
 }
 
 fill_terrain_mesh :: (terrain: *Terrain) {

@@ -36,6 +36,7 @@ spawn_entity :: (storage: *Entity_Storage, entity: Entity) -> Entity_ID {
     slot.generation += 1;
     
     e := entity;
+    e.previous_position = entity.position;
     e.id = .{ xx slot_index, slot.generation };
     array_add(*storage.entities, e);
 

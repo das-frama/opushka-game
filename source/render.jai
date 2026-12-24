@@ -12,6 +12,8 @@ Render_Context :: struct {
     
     hovered_entity: Entity_ID;
     debug_draw: bool;
+
+    alpha: float;
 }
 
 Render_Resources :: struct {
@@ -31,7 +33,7 @@ world_to_2d :: inline (p: Vector3) -> Vector2 {
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     highlighted := ctx.hovered_entity == entity.id;
 
-    p := terrain_position(ctx.terrain, entity.position);
+    p := terrain_position(ctx.terrain, interpolated_position(entity, ctx.alpha));
     
     if entity.kind == {
         case .CHARACTER;
@@ -148,4 +150,12 @@ draw_terrain :: (ctx: *Render_Context) {
     }
     
     DrawMesh(terrain.mesh, material, MatrixIdentity());
+}
+
+draw_tps :: (tps: float, pos: Vector2i) {
+    DrawText(temp_c_string(tprint("% TPS", tps)), pos.x, pos.y, 20, LIME);
+}
+
+interpolated_position :: inline (entity: *Entity, alpha: float) -> Vector2 {
+    return entity.previous_position + (entity.position - entity.previous_position) * alpha;
 }

@@ -32,8 +32,10 @@ update_camera :: (game: *Game) {
     
     focus: Vector2;
     if game.mode == {
-        case .PLAY;   focus = get_player(game).position;
-        case .EDITOR; focus = game.editor.position;
+        case .PLAY;   
+            focus = interpolated_position(get_player(game), game.alpha);
+        case .EDITOR; 
+            focus = game.editor.position;
     }
     
     target := terrain_position(*game.world.terrain, focus);

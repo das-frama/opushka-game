@@ -20,6 +20,7 @@ Entity :: struct {
     name: string;
     
     position: Vector2;
+    previous_position: Vector2;
     elevation: float;
     
     // Движение
@@ -64,6 +65,7 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
 
     return .{};
 }
+
 find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := 1.5) -> *Entity {
     nearest: *Entity;
     nearest_distance_sq := radius * radius;

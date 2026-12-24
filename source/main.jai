@@ -41,7 +41,7 @@ main :: () {
     load_render_resources(*game.resources);
     defer unload_render_resources(*game.resources);
 
-    SetTargetFPS(60);
+    SetTargetFPS(0);
 
     random_seed(2);
 
