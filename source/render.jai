@@ -20,6 +20,8 @@ Render_Resources :: struct {
     target: RenderTexture2D;
     font: Font;
     lighting: Lighting_Shader;
+    
+    house: Model;
 }
 
 world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
@@ -43,7 +45,7 @@ draw_entity :: (ctx: *Render_Context, entity: *Entity) {
         case .ROCK; 
             draw_rock(p);
         case .HOUSE; 
-            draw_house(p);
+            draw_house(ctx, p);
         case .SWITCH;
             draw_switch(p, highlighted);
         case .LAMP;
@@ -81,10 +83,8 @@ draw_rock :: (p: Vector3) {
     DrawSphere(p, 0.2, ROCK_COLOR);
 }
 
-draw_house :: (p: Vector3) {
-    draw_box(p, 5, 4, 0.25, GRAY);
-    draw_box(p, 5, 4, 2, BEIGE, 0.25);
-    draw_box(p, 5.5, 4.5, 0.5, MAROON, 2.25);
+draw_house :: (ctx: *Render_Context, p: Vector3) {
+    DrawModel(ctx.resources.house, p, 1.0, WHITE);
 }
 
 draw_switch :: (p: Vector3, highlighted := false) {

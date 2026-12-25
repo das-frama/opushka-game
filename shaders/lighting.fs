@@ -2,10 +2,13 @@
 
 in vec3 fragNormal;
 in vec4 fragColor;
+in vec2 fragTexCoord;
 
 uniform vec3 sunDirection;
 uniform float ambient;
 uniform float diffuse;
+uniform sampler2D texture0;
+uniform vec4 colDiffuse;
 
 out vec4 finalColor;
 
@@ -15,5 +18,8 @@ void main() {
     float intensity = max(dot(normal, sunDirection), 0.0);
     float lighting = ambient + intensity * diffuse;
 
-    finalColor = vec4(fragColor.rgb * lighting, fragColor.a);
+    vec4 texelColor = texture(texture0, fragTexCoord);
+    vec4 baseColor = texelColor * fragColor * colDiffuse;
+
+    finalColor = vec4(baseColor.rgb * lighting, baseColor.a);
 }

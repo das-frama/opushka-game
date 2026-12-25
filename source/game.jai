@@ -269,13 +269,19 @@ load_render_resources :: (resources: *Render_Resources) {
     resources.target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
 
-    resources.font = load_font();
-    
     init_lighting(*resources.lighting);
+    
+    resources.font = load_font();
+    resources.house = LoadModel("assets/models/opushka_house_01.glb");
+
+    for i: 0 .. resources.house.materialCount - 1 {
+        resources.house.materials[i].shader = resources.lighting.shader;
+    }
 }
 
 unload_render_resources :: (resources: *Render_Resources) {
     destroy_lighting(*resources.lighting);
+    UnloadModel(resources.house);
     UnloadFont(resources.font);
     UnloadRenderTexture(resources.target);
 }

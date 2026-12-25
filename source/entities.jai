@@ -73,7 +73,7 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
             return centered_rect(p, 0.3, 0.3);
             
         case .HOUSE;
-            return centered_rect(p, 5.0, 4.0);
+            return centered_rect(p, 5.0, 8.0);
             
     }
 
@@ -106,7 +106,7 @@ interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
     
     delta := actor.position - target.position;
     distance := delta.x*delta.x + delta.y*delta.y;
-    if distance > INTERACTION_RADIUS return false;
+    if distance <= INTERACTION_RADIUS return false;
     
     if target.kind == .SWITCH {
         target.enabled = !target.enabled;
@@ -161,6 +161,7 @@ make_house :: (position: Vector2) -> Entity {
 make_tree :: (position: Vector2) -> Entity {
     return Entity.{
         kind = .TREE,
+        name = "TREE",
         position = position,
         flags = .COLLIDABLE,
     };
