@@ -22,9 +22,10 @@ Terrain_Material :: enum u8 {
     ROCK;
 }
 
-init_terrain :: (terrain: *Terrain, width: int, height: int) {
+init_terrain :: (terrain: *Terrain, width: int, height: int, cell_size := 1.0) {
     terrain.width = width;
     terrain.height = height;
+    terrain.cell_size = cell_size;
 
     terrain.materials = NewArray(width * height, Terrain_Material);
     terrain.heights = NewArray((width+1) * (height+1), float);

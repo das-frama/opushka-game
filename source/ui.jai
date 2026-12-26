@@ -1,3 +1,5 @@
+FONT_SIZE :: 20;
+
 UI :: struct {
     font: Font;
 
@@ -65,4 +67,38 @@ draw_ui :: (game: *Game) {
     if game.inspector.opened {
         draw_inspector(game);
     }
+}
+
+load_font :: () -> Font {
+    codepoints: [256]s32;
+    count := 0;
+
+    // ASCII.
+    for i: 32..126 {
+        codepoints[count] = xx i;
+        count += 1;
+    }
+
+    // Кириллица А-Я
+    for i : 0x0410 .. 0x044F {
+        codepoints[count] = xx i;
+        count += 1;
+    }
+
+    // Ё ё
+    codepoints[count] = 0x0401;
+    count += 1;
+    codepoints[count] = 0x0451;
+    count += 1;
+
+    font := LoadFontEx(
+        "assets/fonts/DepartureMono-Regular.otf",
+        FONT_SIZE,
+        codepoints.data,
+        xx count,
+    );
+    
+    SetTextureFilter(font.texture, .TEXTURE_FILTER_POINT);
+
+    return font;
 }

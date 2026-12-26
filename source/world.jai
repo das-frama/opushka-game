@@ -9,8 +9,8 @@ Sun :: struct {
     azimuth := 45.0;
     elevation := 35.0;
 
-    ambient := 0.45;
-    diffuse := 0.35;
+    ambient := 0.65;
+    diffuse := 0.75;
 }
 
 init_world :: (world: *World) {
@@ -44,6 +44,7 @@ build_village :: (world: *World) {
     switch_id := spawn_entity(*world.storage, make_switch(.{50, 50}, lamp_id));
     
     ezh := make_character(.{35, 30}, "Ezh");
+    defer array_free(ezh.actions);
     ezh.target = lamp_id;
     array_add(*ezh.actions, .{ .MOVING, switch_id });
     array_add(*ezh.actions, .{ .INTERACTING, switch_id });

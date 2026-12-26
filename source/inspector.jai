@@ -77,7 +77,7 @@ handle_inspector_input :: (inspector: *Inspector) {
         inspector.cursor += 1;
     }
 
-    inspector.cursor = max(0, inspector.cursor);
+    inspector.cursor = clamp(inspector.cursor, 0, 1);
 }
 
 draw_inspector :: (game: *Game) {

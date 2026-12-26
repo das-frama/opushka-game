@@ -1,5 +1,7 @@
 INVALID_ENTITY_ID :: Entity_ID.{0, 0};
 
+INTERACTION_RADIUS :: 1.5;
+
 Entity_Kind :: enum u8 {
     NONE;
 
@@ -42,17 +44,7 @@ Entity_Flags :: enum_flags u32 {
     INTERACTABLE;
     INSPECTABLE;
     MOVABLE;
-}
-
-NPC_State :: enum u8 {
-    IDLE;
-    MOVING;
-    INTERACTING;
-}
-
-NPC_Action :: struct {
-    state: NPC_State;
-    target: Entity_ID;
+    PERSISTENT;
 }
 
 entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
@@ -80,7 +72,7 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
     return .{};
 }
 
-find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := 1.5) -> *Entity {
+find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := INTERACTION_RADIUS) -> *Entity {
     nearest: *Entity;
     nearest_distance_sq := radius * radius;
     
@@ -106,7 +98,7 @@ interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
     
     delta := actor.position - target.position;
     distance := delta.x*delta.x + delta.y*delta.y;
-    if distance <= INTERACTION_RADIUS return false;
+    if distance > INTERACTION_RADIUS * INTERACTION_RADIUS return false;
     
     if target.kind == .SWITCH {
         target.enabled = !target.enabled;
@@ -121,13 +113,18 @@ interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
     return false;
 }
 
-make_character :: (position: Vector2, name: string) -> Entity {
+make_character :: (position: Vector2, name: string, is_player := false) -> Entity {
+    flags: Entity_Flags  = .COLLIDABLE | .MOVABLE | .INSPECTABLE;
+    if !is_player {
+        flags |= .PERSISTENT;
+    }
+    
     return .{
         kind = .CHARACTER,
         position = position,
         name = name,
         speed = 4.0,
-        flags = .COLLIDABLE | .MOVABLE | .INSPECTABLE,
+        flags = flags,
     };
 }
 
@@ -136,7 +133,7 @@ make_lamp :: (position: Vector2) -> Entity {
         kind = .LAMP,
         name = "LAMP",
         position = position,
-        flags = .COLLIDABLE | .INSPECTABLE,
+        flags = .COLLIDABLE | .INSPECTABLE | .PERSISTENT,
     };
 }
 
@@ -146,7 +143,7 @@ make_switch :: (position: Vector2, target: Entity_ID) -> Entity {
         position = position,
         name = "SWITCH",
         target = target,
-        flags = .COLLIDABLE | .INTERACTABLE | .INSPECTABLE,
+        flags = .COLLIDABLE | .INTERACTABLE | .INSPECTABLE | .PERSISTENT,
     };
 }
 
@@ -154,7 +151,7 @@ make_house :: (position: Vector2) -> Entity {
     return Entity.{
         kind = .HOUSE,
         position = position,
-        flags = .COLLIDABLE,
+        flags = .COLLIDABLE | .PERSISTENT,
     };
 }
 
@@ -163,7 +160,7 @@ make_tree :: (position: Vector2) -> Entity {
         kind = .TREE,
         name = "TREE",
         position = position,
-        flags = .COLLIDABLE,
+        flags = .COLLIDABLE | .PERSISTENT,
     };
 }
 

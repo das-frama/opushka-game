@@ -36,18 +36,23 @@ spawn_entity :: (storage: *Entity_Storage, entity: Entity) -> Entity_ID {
     slot.generation += 1;
     
     e := entity;
+    e.name = clone_name(entity.name);
+    actions: [..]NPC_Action;
+    array_copy(*actions, entity.actions);
+    e.actions = actions;
+    
     e.previous_position = entity.position;
     e.id = .{ xx slot_index, slot.generation };
     array_add(*storage.entities, e);
 
-    validate_storage(storage);
+    // validate_storage(storage);
 
     return e.id;
 }
 
 find_entity :: (storage: *Entity_Storage, id: Entity_ID) -> *Entity {
     slot_index := id.index;
-    if slot_index >= storage.slots.count return null;
+    if slot_index < 0 || slot_index >= storage.slots.count return null;
 
     slot := storage.slots[slot_index];
     if !slot.occupied || slot.generation != id.generation {
@@ -72,6 +77,7 @@ destroy_entity :: (storage: *Entity_Storage, id: Entity_ID) -> bool {
     assert(dense_index >= 0);
     assert(dense_index < storage.entities.count);
 
+    free_entity_resources(*storage.entities[dense_index]);
     last_index := storage.entities.count-1;
     if dense_index != last_index {
         storage.entities[dense_index] = storage.entities[last_index];
@@ -86,16 +92,38 @@ destroy_entity :: (storage: *Entity_Storage, id: Entity_ID) -> bool {
     slot.next_free = storage.first_free;
     storage.first_free = id.index;
 
-    validate_storage(storage);
+    // validate_storage(storage);
     
     return true;
 }
 
 destroy_all_entities :: (storage: *Entity_Storage) {
+    for *storage.entities {
+        free_entity_resources(it);
+    }
     array_free(storage.entities);
     array_free(storage.slots);
     storage.first_free = -1;
 }
+
+free_entity_resources :: (entity: *Entity) {
+    if entity.name.data != null {
+        free(entity.name.data);
+    }
+
+    array_free(entity.actions);
+}
+
+operator == :: (a: Entity_ID, b: Entity_ID) -> bool {
+    return a.index == b.index && a.generation == b.generation;
+}
+
+operator != :: (a: Entity_ID, b: Entity_ID) -> bool {
+    return a.index != b.index || a.generation != b.generation;
+}
+
+
+#scope_file
 
 validate_storage :: (storage: *Entity_Storage) {
     for entity, index : storage.entities {
@@ -135,6 +163,11 @@ validate_storage :: (storage: *Entity_Storage) {
 
     assert(free_index == -1);
     assert(free_count == expected_free);
+}
+
+#run {
+    storage: Entity_Storage;
+    test_entity_storage(*storage);
 }
 
 test_entity_storage :: (storage: *Entity_Storage) {
@@ -181,10 +214,14 @@ test_entity_storage :: (storage: *Entity_Storage) {
     assert(storage.entities.count == 0);
 }
 
-operator == :: (a: Entity_ID, b: Entity_ID) -> bool {
-    return a.index == b.index && a.generation == b.generation;
-}
+clone_name :: (name: string) -> string {
+    if name.count == 0 return .{};
 
-operator != :: (a: Entity_ID, b: Entity_ID) -> bool {
-    return a.index != b.index || a.generation != b.generation;
+    result: string;
+    result.count = name.count;
+    result.data = xx alloc(name.count);
+
+    memcpy(result.data, name.data, name.count);
+
+    return result;
 }

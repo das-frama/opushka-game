@@ -6,6 +6,7 @@
 #load "types.jai";
 #load "light.jai";
 #load "game.jai";
+#load "npc.jai";
 #load "inspector.jai";
 #load "render.jai";
 #load "camera.jai";
@@ -16,6 +17,7 @@
 #load "ui.jai";
 #load "editor.jai";
 #load "editor_ui.jai";
+#load "serialization.jai";
 
 VIRTUAL_HEIGHT :: 900;
 ASPECT_RATIO   :: 16.0 / 9.0;
@@ -27,11 +29,6 @@ WINDOW_WIDTH  :: VIRTUAL_WIDTH * WINDOW_SCALE;
 WINDOW_HEIGHT :: VIRTUAL_HEIGHT * WINDOW_SCALE;
 
 main :: () {
-    #run {
-        storage: Entity_Storage;
-        test_entity_storage(*storage);
-    }
-    
     game: Game;
     SetConfigFlags(.FLAG_WINDOW_RESIZABLE | .FLAG_WINDOW_HIGHDPI);
     

@@ -1,3 +1,5 @@
+SAVE_PATH :: "village.opushka";
+
 Editor :: struct {
     tool: Editor_Tool = .PAINT_TERRAIN;
 
@@ -79,6 +81,20 @@ update_editor :: (game: *Game, dt: float) {
     if IsKeyPressed(.KEY_RIGHT_BRACKET) editor.brush_radius += 1;
 
     editor.brush_radius = clamp(editor.brush_radius, 0, 10);
+
+    
+    if IsKeyPressed(.KEY_F5) {
+        success := save_level(*game.world, SAVE_PATH);
+        print("Saved: %\n", success);
+    }
+    
+    if IsKeyPressed(.KEY_F9) {
+        success := load_level(*game.world, SAVE_PATH);
+        print("Loaded: %\n", success);
+        if success {
+            open_level(game, SAVE_PATH);
+        }
+    }
 }
 
 update_editor_hover :: (game: *Game) {
@@ -197,10 +213,10 @@ inside_brush :: inline (dx: int, dy: int, radius: int) -> bool {
 
 sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
     center := editor.hit_position;
-    radius := max(1.0, cast(float) editor.brush_radius);
     strength := editor.brush_strength;
 
     size := terrain.cell_size;
+    radius := max(1.0, xx editor.brush_radius) * size;
 
     min_x := max(0, cast(int) ceil((center.x - radius) / size));
     max_x := min(terrain.width, cast(int) floor((center.x + radius) / size));

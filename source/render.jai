@@ -32,6 +32,65 @@ world_to_2d :: inline (p: Vector3) -> Vector2 {
     return .{ p.x, p.z };
 }
 
+draw_game :: (game: *Game) {
+    ctx := Render_Context.{
+        camera = *game.camera,
+        terrain = *game.world.terrain,
+        resources = *game.resources,
+        
+        hovered_entity = game.hovered_entity,
+        debug_draw = game.debug_draw,
+
+        alpha = game.alpha,
+    };
+    
+    update_lighting(*game.resources.lighting, *game.world.sun);
+    
+    BeginTextureMode(game.resources.target);
+        ClearBackground(.{180, 200, 220, 255});
+ 
+        BeginMode3D(game.camera.base);
+            draw_terrain(*ctx);
+            DrawGrid(180, 1);
+
+            BeginShaderMode(ctx.resources.lighting.shader);
+                for *game.world.storage.entities {
+                    draw_entity(*ctx, it);
+                }
+            EndShaderMode();
+
+            selected := find_entity(*game.world.storage, game.inspector.selected);
+            if selected {
+                target := find_entity(*game.world.storage, selected.target);
+                if target {
+                    a := terrain_position(*game.world.terrain, selected.position);
+                    b := terrain_position(*game.world.terrain, target.position);
+                    DrawLine3D(a, b, SKYBLUE);
+                }
+            }
+            
+            if game.mode == .EDITOR {
+                draw_editor(*game.editor, *game.world.terrain);
+            }
+        EndMode3D();
+    EndTextureMode();
+    
+    BeginDrawing();
+        ClearBackground(BLACK);
+
+        draw_render_target(game.resources.target);
+
+        if game.mode == .EDITOR {
+            draw_editor_ui(*game.editor, *game.world.sun);
+        } else {
+            draw_ui(game);
+        }
+
+        DrawFPS(10, 10);
+        draw_tps(game.tps, .{10, 30});
+    EndDrawing();
+}
+
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     highlighted := ctx.hovered_entity == entity.id;
 
@@ -158,4 +217,51 @@ draw_tps :: (tps: float, pos: Vector2i) {
 
 interpolated_position :: inline (entity: *Entity, alpha: float) -> Vector2 {
     return entity.previous_position + (entity.position - entity.previous_position) * alpha;
+}
+
+load_render_resources :: (resources: *Render_Resources) {
+    resources.target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
+
+    init_lighting(*resources.lighting);
+    
+    resources.font = load_font();
+    resources.house = LoadModel("assets/models/opushka_house_01.glb");
+
+    for i: 0 .. resources.house.materialCount - 1 {
+        resources.house.materials[i].shader = resources.lighting.shader;
+    }
+}
+
+unload_render_resources :: (resources: *Render_Resources) {
+    destroy_lighting(*resources.lighting);
+    UnloadModel(resources.house);
+    UnloadFont(resources.font);
+    UnloadRenderTexture(resources.target);
+}
+
+get_viewport :: () -> Rectangle {
+    width:  float = xx GetScreenWidth();
+    height: float = xx GetScreenHeight();
+
+    scale := min(width / VIRTUAL_WIDTH, height / VIRTUAL_HEIGHT);
+
+    dst_width  := VIRTUAL_WIDTH * scale;
+    dst_height := VIRTUAL_HEIGHT * scale;
+
+    return .{
+        (width - dst_width) * 0.5,
+        (height - dst_height) * 0.5,
+        dst_width,
+        dst_height,
+    };
+}
+
+screen_to_virtual :: (position: Vector2) -> Vector2 {
+    viewport := get_viewport();
+
+    return .{
+        (position.x - viewport.x) * VIRTUAL_WIDTH  / viewport.width,
+        (position.y - viewport.y) * VIRTUAL_HEIGHT / viewport.height,
+    };
 }
