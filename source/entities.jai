@@ -20,6 +20,7 @@ Entity :: struct {
     kind: Entity_Kind;
     flags: Entity_Flags;
     name: string;
+    model_id: Model_ID;
     
     position: Vector2;
     previous_position: Vector2;
@@ -128,8 +129,9 @@ make_character :: (position: Vector2, name: string, is_player := false) -> Entit
     };
 }
 
-make_lamp :: (position: Vector2) -> Entity {
+make_lamp :: (position: Vector2, model_id: Model_ID) -> Entity {
     return .{
+        model_id = model_id,
         kind = .LAMP,
         name = "LAMP",
         position = position,
@@ -137,8 +139,9 @@ make_lamp :: (position: Vector2) -> Entity {
     };
 }
 
-make_switch :: (position: Vector2, target: Entity_ID) -> Entity {
+make_switch :: (position: Vector2, target: Entity_ID, model_id: Model_ID) -> Entity {
     return Entity.{
+        model_id = model_id,
         kind = .SWITCH,
         position = position,
         name = "SWITCH",
@@ -147,16 +150,19 @@ make_switch :: (position: Vector2, target: Entity_ID) -> Entity {
     };
 }
 
-make_house :: (position: Vector2) -> Entity {
+make_house :: (position: Vector2, model_id: Model_ID) -> Entity {
     return Entity.{
+        model_id = model_id,
         kind = .HOUSE,
+        name = "House",
         position = position,
         flags = .COLLIDABLE | .PERSISTENT,
     };
 }
 
-make_tree :: (position: Vector2) -> Entity {
+make_tree :: (position: Vector2, model_id: Model_ID) -> Entity {
     return Entity.{
+        model_id = model_id,
         kind = .TREE,
         name = "TREE",
         position = position,

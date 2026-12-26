@@ -15,7 +15,6 @@ Sun :: struct {
 
 init_world :: (world: *World) {
     init_terrain(*world.terrain, 96, 72);
-    build_village(world);
     build_terrain_mesh(*world.terrain);
 }
 
@@ -33,24 +32,25 @@ update_world :: (world: *World, dt: float) {
     }
 }
 
-build_village :: (world: *World) {
-    terrain := *world.terrain;
+build_village :: (world: *World, assets: *Asset_Catalog) {
+    storage := *world.storage;
 
-    tree_id := spawn_entity(*world.storage, make_tree(.{20, 20}));
-    spawn_entity(*world.storage, make_house(.{40, 30}));
-    spawn_entity(*world.storage, make_house(.{50, 30}));
+    birch_01  := find_model_id(assets, "birch_01.glb");
+    birch_02  := find_model_id(assets, "birch_02.glb");
+    spruce_01 := find_model_id(assets, "spruce_01.glb");
+    house_01  := find_model_id(assets, "house_01.glb");
+    lamp_01   := find_model_id(assets, "lamp_01.glb");
+    switch_01 := find_model_id(assets, "switch_01.glb");
+
+    spawn_entity(storage, make_tree(.{20, 20}, birch_01));
+    spawn_entity(storage, make_tree(.{25, 20}, birch_02));
+    spawn_entity(storage, make_tree(.{30, 20}, spruce_01));
+
+    spawn_entity(storage, make_house(.{40, 30}, house_01));
+    spawn_entity(storage, make_house(.{50, 30}, house_01));
     
-    lamp_id := spawn_entity(*world.storage, make_lamp(.{40, 40}));
-    switch_id := spawn_entity(*world.storage, make_switch(.{50, 50}, lamp_id));
-    
-    ezh := make_character(.{35, 30}, "Ezh");
-    defer array_free(ezh.actions);
-    ezh.target = lamp_id;
-    array_add(*ezh.actions, .{ .MOVING, switch_id });
-    array_add(*ezh.actions, .{ .INTERACTING, switch_id });
-    array_add(*ezh.actions, .{ .MOVING, tree_id });
-    
-    spawn_entity(*world.storage, ezh);
+    lamp_id := spawn_entity(storage, make_lamp(.{50, 40}, lamp_01));
+    spawn_entity(storage, make_switch(.{55, 40}, lamp_id, switch_01));
 }
 
 can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {

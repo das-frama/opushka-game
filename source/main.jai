@@ -4,6 +4,7 @@
 #import "raylib";
 
 #load "types.jai";
+#load "assets.jai";
 #load "light.jai";
 #load "game.jai";
 #load "npc.jai";
@@ -35,7 +36,7 @@ main :: () {
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Opushka");
     defer CloseWindow();
     
-    load_render_resources(*game.resources);
+    load_render_resources(*game.resources, *game.assets);
     defer unload_render_resources(*game.resources);
 
     SetTargetFPS(60);

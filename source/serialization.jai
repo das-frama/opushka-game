@@ -9,6 +9,7 @@ TERRAIN_MAX_HEIGHT :: 9999;
 Saved_Entity :: struct {
     kind: Entity_Kind;
     flags: Entity_Flags;
+    model_id: Model_ID;
     
     position: Vector2;
     speed: float;
@@ -180,6 +181,7 @@ serialize_entities :: (buffer: *[..]u8, storage: *Entity_Storage, indices: []s32
         if indices[index] == -1 continue;
 
         saved := Saved_Entity.{
+            model_id = entity.model_id,
             kind = entity.kind,
             flags = entity.flags,
             position = entity.position,
@@ -218,6 +220,7 @@ deserialize_entities :: (storage: *Entity_Storage, cursor: **u8, end: *u8, count
 
         saved: Saved_Entity;
         if !read_bytes(cursor, end, *saved, size_of(Saved_Entity)) return false;
+        entity.model_id = saved.model_id;
         entity.kind = saved.kind;
         entity.flags = saved.flags;
         entity.position = saved.position;

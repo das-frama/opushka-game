@@ -36,7 +36,7 @@ spawn_entity :: (storage: *Entity_Storage, entity: Entity) -> Entity_ID {
     slot.generation += 1;
     
     e := entity;
-    e.name = clone_name(entity.name);
+    e.name = clone_string(entity.name);
     actions: [..]NPC_Action;
     array_copy(*actions, entity.actions);
     e.actions = actions;
@@ -212,16 +212,4 @@ test_entity_storage :: (storage: *Entity_Storage) {
     assert(destroy_entity(storage, f));
     assert(destroy_entity(storage, d));
     assert(storage.entities.count == 0);
-}
-
-clone_name :: (name: string) -> string {
-    if name.count == 0 return .{};
-
-    result: string;
-    result.count = name.count;
-    result.data = xx alloc(name.count);
-
-    memcpy(result.data, name.data, name.count);
-
-    return result;
 }

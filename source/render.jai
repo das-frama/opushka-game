@@ -20,8 +20,8 @@ Render_Resources :: struct {
     target: RenderTexture2D;
     font: Font;
     lighting: Lighting_Shader;
-    
-    house: Model;
+
+    assets: *Asset_Catalog;
 }
 
 world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
@@ -93,23 +93,24 @@ draw_game :: (game: *Game) {
 
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     highlighted := ctx.hovered_entity == entity.id;
-
     p := terrain_position(ctx.terrain, interpolated_position(entity, ctx.alpha));
     
     if entity.kind == {
         case .CHARACTER;
             draw_character(ctx, p);
+        case .SWITCH; #through;
+        case .LAMP;   #through;
+        case .HOUSE;  #through;
         case .TREE; 
-            draw_tree(p);
-        case .ROCK; 
-            draw_rock(p);
-        case .HOUSE; 
-            draw_house(ctx, p);
-        case .SWITCH;
-            draw_switch(p, highlighted);
-        case .LAMP;
-            draw_lamp(p, entity.enabled);
+            draw_entity_model(ctx, entity.model_id, p);
     }
+}
+
+draw_entity_model :: (ctx: *Render_Context, id: Model_ID, p: Vector3) {
+    model := get_model(ctx, id);
+    if !model return;
+
+    DrawModel(model.*, p, 1.0, WHITE);
 }
 
 draw_character :: (ctx: *Render_Context, position: Vector3) {
@@ -131,34 +132,6 @@ draw_character :: (ctx: *Render_Context, position: Vector3) {
     );
 
     rlPopMatrix();
-}
-
-draw_tree :: (p: Vector3) {
-    DrawCylinder(p, 0.15, 0.2, 1.5, 8, .{110, 75, 45, 255});
-    DrawCylinder(p + Vector3.{0, 0.8, 0}, 0, 1.0, 2.5, 8, .{65, 110, 65, 255});
-}
-
-draw_rock :: (p: Vector3) {
-    DrawSphere(p, 0.2, ROCK_COLOR);
-}
-
-draw_house :: (ctx: *Render_Context, p: Vector3) {
-    DrawModel(ctx.resources.house, p, 1.0, WHITE);
-}
-
-draw_switch :: (p: Vector3, highlighted := false) {
-    draw_box(p, 0.2, 0.2, 1, DARKBLUE, 0, highlighted);
-    draw_box(p, 0.3, 0.3, 0.3, DARKPURPLE, 0.8, highlighted);
-    draw_box(p + Vector3.{0.125, 0, 0}, 0.2, 0.2, 0.1, RED, 0.9, highlighted);
-}
-
-draw_lamp :: (p: Vector3, enabled := false) {
-    draw_box(p, 0.6, 0.6, 0.2, DARKGRAY);
-    draw_box(p, 0.5, 0.5, 2.5, LIGHTGRAY);
-    color := GRAY;
-    
-    if enabled color = GOLD; 
-    draw_box(p, 1.0, 1.0, 1.0, color, 2.5);
 }
 
 draw_box :: (position: Vector3, width: float, depth: float, height: float, color: Color, base_y := 0.0, highlighted := false) {
@@ -219,23 +192,19 @@ interpolated_position :: inline (entity: *Entity, alpha: float) -> Vector2 {
     return entity.previous_position + (entity.position - entity.previous_position) * alpha;
 }
 
-load_render_resources :: (resources: *Render_Resources) {
+load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) {
     resources.target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
 
     init_lighting(*resources.lighting);
     
     resources.font = load_font();
-    resources.house = LoadModel("assets/models/opushka_house_01.glb");
-
-    for i: 0 .. resources.house.materialCount - 1 {
-        resources.house.materials[i].shader = resources.lighting.shader;
-    }
+    resources.assets = assets;
 }
+    
 
 unload_render_resources :: (resources: *Render_Resources) {
     destroy_lighting(*resources.lighting);
-    UnloadModel(resources.house);
     UnloadFont(resources.font);
     UnloadRenderTexture(resources.target);
 }

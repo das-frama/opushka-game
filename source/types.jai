@@ -47,3 +47,15 @@ triangle_normal :: inline (a: Vector3, b: Vector3, c: Vector3) -> Vector3 {
 centered_rect :: inline (p: Vector2, width: float, depth: float) -> Rectangle {
     return .{ p.x - width * 0.5, p.y - depth * 0.5, width, depth };
 }
+
+clone_string :: (val: string) -> string {
+    if val.count == 0 return .{};
+
+    result: string;
+    result.count = val.count;
+    result.data = xx alloc(val.count);
+
+    memcpy(result.data, val.data, val.count);
+
+    return result;
+}

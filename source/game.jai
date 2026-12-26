@@ -13,6 +13,7 @@ Game :: struct {
 
     input: Player_Input;
 
+    assets: Asset_Catalog;
     resources: Render_Resources;
 
     player_id: Entity_ID;
@@ -36,14 +37,19 @@ Player_Input :: struct {
 }
 
 init_game :: (game: *Game) {
-    world := *game.world;
+    init_assets(*game.assets);
+    scan_assets(*game.assets);
 
-    init_world(world);
+    init_world(*game.world);
+    build_village(*game.world, *game.assets);
+    
     spawn_player(game);
     update_camera(game);
 }
 
 destroy_game :: (game: *Game) {
+    destroy_assets(game.resources.assets);
+    
     array_free(game.editor.brush_tiles);
     array_free(game.inspector.history);
     destroy_world(*game.world);
@@ -70,6 +76,8 @@ open_level :: (game: *Game, path: string) -> bool {
     game.hovered_entity = INVALID_ENTITY_ID; 
     game.editor.selected_entity = INVALID_ENTITY_ID;
     update_camera(game);
+
+    return true;
 }
 
 update_game :: (game: *Game, dt: float) {
