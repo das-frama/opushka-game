@@ -7,8 +7,10 @@ Terrain :: struct {
 
     mesh: Mesh;
     material: Material;
+    splatmap: Texture2D;
 
-    dirty: bool;
+    mesh_dirty: bool;
+    splatmap_dirty: bool;
 }
 
 Terrain_Cell :: struct {
@@ -38,6 +40,16 @@ init_terrain :: (terrain: *Terrain, width: int, height: int, cell_size := 1.0) {
     }
 
     terrain.material = LoadMaterialDefault();
+
+    grass := load_terrain_texture("assets/textures/grass.png");
+    dirt  := load_terrain_texture("assets/textures/dirt.png");
+    sand  := load_terrain_texture("assets/textures/sand.png");
+    rock  := load_terrain_texture("assets/textures/rock.png");
+    
+    SetMaterialTexture(*terrain.material, .MATERIAL_MAP_ALBEDO, grass);
+    SetMaterialTexture(*terrain.material, .MATERIAL_MAP_NORMAL, dirt);
+    SetMaterialTexture(*terrain.material, .MATERIAL_MAP_ROUGHNESS, sand);
+    SetMaterialTexture(*terrain.material, .MATERIAL_MAP_OCCLUSION, rock);
 }
 
 destroy_terrain :: (terrain: *Terrain) {
@@ -46,6 +58,20 @@ destroy_terrain :: (terrain: *Terrain) {
     
     array_free(terrain.materials);
     array_free(terrain.heights);
+}
+
+load_terrain_texture :: (path: string) -> Texture2D {
+    texture := LoadTexture(temp_c_string(path));
+    assert(IsTextureValid(texture));
+
+    GenTextureMipmaps(*texture);
+
+    SetTextureWrap(texture, .TEXTURE_WRAP_REPEAT);
+    
+    SetTextureFilter(texture, .TEXTURE_FILTER_TRILINEAR);
+    SetTextureFilter(texture, .TEXTURE_FILTER_ANISOTROPIC_8X);
+
+    return texture;
 }
 
 cell_index :: inline (t: *Terrain, x: int, z: int) -> int {
@@ -163,12 +189,16 @@ build_terrain_mesh :: (terrain: *Terrain) {
     mesh.vertices = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
     mesh.normals = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
     mesh.colors = xx MemAlloc(xx (mesh.vertexCount * 4 * size_of(u8)));
+    mesh.texcoords = xx MemAlloc(xx (mesh.vertexCount * 2 * size_of(float)));
     
     fill_terrain_mesh(terrain);
     
     UploadMesh(*terrain.mesh, true);
 
-    terrain.dirty = false;
+    build_splatmap(terrain);
+
+    terrain.mesh_dirty = false;
+    terrain.splatmap_dirty = false;
 }
 
 update_terrain_mesh :: (terrain: *Terrain) {
@@ -178,9 +208,8 @@ update_terrain_mesh :: (terrain: *Terrain) {
     
     UpdateMeshBuffer(mesh, 0, mesh.vertices, xx (mesh.vertexCount * 3 * size_of(float)), 0);
     UpdateMeshBuffer(mesh, 2, mesh.normals, xx (mesh.vertexCount * 3 * size_of(float)), 0);
-    UpdateMeshBuffer(mesh, 3, mesh.colors, xx (mesh.vertexCount * 4 * size_of(u8)), 0);
 
-    terrain.dirty = false;
+    terrain.mesh_dirty = false;
 }
 
 fill_terrain_mesh :: (terrain: *Terrain) {
@@ -190,8 +219,7 @@ fill_terrain_mesh :: (terrain: *Terrain) {
     for z: 0 .. terrain.height-1 {
         for x: 0..terrain.width-1 {
             cell := terrain_cell(terrain, x, z);
-            material := terrain.materials[cell_index(terrain, x, z)];
-            color := terrain_material_color(material);
+            color := WHITE;
 
             write_triangle(mesh, index+0, cell.a, cell.d, cell.c, color);
             write_triangle(mesh, index+3, cell.a, cell.c, cell.b, color);
@@ -205,10 +233,10 @@ fill_terrain_mesh :: (terrain: *Terrain) {
 
 terrain_material_color :: (material: Terrain_Material) -> Color {
     if #complete material == {
-        case .GRASS; return GRASS_COLOR;
-        case .DIRT; return DIRT_COLOR;
-        case .SAND; return SAND_COLOR;
-        case .ROCK; return ROCK_COLOR;
+        case .GRASS; return WHITE;
+        case .DIRT;  return WHITE;
+        case .SAND;  return WHITE;
+        case .ROCK;  return WHITE;
     }
 } 
 
@@ -233,6 +261,11 @@ write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, co
     mesh.colors[index * 4 + 1] = color.g;
     mesh.colors[index * 4 + 2] = color.b;
     mesh.colors[index * 4 + 3] = color.a;
+
+    u := position.x / 8.0;
+    v := position.z / 8.0;
+    mesh.texcoords[index * 2 + 0] = u;
+    mesh.texcoords[index * 2 + 1] = v;
 }
 
 average_height :: (terrain: *Terrain, x: int, z: int) -> float {
@@ -253,4 +286,41 @@ average_height :: (terrain: *Terrain, x: int, z: int) -> float {
     }
 
     return sum / cast(float) count;
+}
+
+terrain_material_weights :: (material: Terrain_Material) -> Color {
+    if #complete material == {
+        case .GRASS; return .{255, 0, 0, 0};
+        case .DIRT;  return .{0, 255, 0, 0};
+        case .SAND;  return .{0, 0, 255, 0};
+        case .ROCK;  return .{0, 0, 0, 255};
+    }
+}
+
+build_splatmap_pixels :: (terrain: *Terrain) -> []Color {
+    map := NewArray(terrain.materials.count, Color,, allocator = temp);
+    
+    for terrain.materials {
+         map[it_index] = terrain_material_weights(it);
+    }
+
+    return map;
+}
+
+build_splatmap :: (terrain: *Terrain) {
+    pixels := build_splatmap_pixels(terrain);
+
+    image := Image.{
+        data = pixels.data,
+        width = xx terrain.width,
+        height = xx terrain.height,
+        mipmaps = 1,
+        format = .PIXELFORMAT_UNCOMPRESSED_R8G8B8A8
+    };
+
+    terrain.splatmap = LoadTextureFromImage(image);
+
+    SetTextureFilter(terrain.splatmap, .TEXTURE_FILTER_BILINEAR);
+    SetTextureWrap(terrain.splatmap, .TEXTURE_WRAP_CLAMP);
+    SetMaterialTexture(*terrain.material, .MATERIAL_MAP_METALNESS, terrain.splatmap);
 }

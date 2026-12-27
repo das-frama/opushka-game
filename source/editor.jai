@@ -89,11 +89,8 @@ update_editor :: (game: *Game, dt: float) {
     }
     
     if IsKeyPressed(.KEY_F9) {
-        success := load_level(*game.world, SAVE_PATH);
+        success := open_level(game, SAVE_PATH);
         print("Loaded: %\n", success);
-        if success {
-            open_level(game, SAVE_PATH);
-        }
     }
 }
 
@@ -157,7 +154,7 @@ paint_terrain :: (editor: *Editor, terrain: *Terrain) {
         if terrain.materials[index] == editor.selected_material continue;
         
         terrain.materials[index] = editor.selected_material;
-        terrain.dirty = true;
+        terrain.splatmap_dirty = true;
     }
 }
 
@@ -275,6 +272,6 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
             terrain.heights[index] = height;
         }
 
-        terrain.dirty = true;
+        terrain.mesh_dirty = true;
     }
 }

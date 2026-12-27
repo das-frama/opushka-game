@@ -19,7 +19,9 @@ Render_Context :: struct {
 Render_Resources :: struct {
     target: RenderTexture2D;
     font: Font;
+    
     lighting: Lighting_Shader;
+    terrain_shader: Lighting_Shader;
 
     assets: *Asset_Catalog;
 }
@@ -45,6 +47,7 @@ draw_game :: (game: *Game) {
     };
     
     update_lighting(*game.resources.lighting, *game.world.sun);
+    update_lighting(*game.resources.terrain_shader, *game.world.sun);
     
     BeginTextureMode(game.resources.target);
         ClearBackground(.{180, 200, 220, 255});
@@ -174,12 +177,26 @@ draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
 draw_terrain :: (ctx: *Render_Context) {
     terrain := ctx.terrain;
     
+    lighting := *ctx.resources.terrain_shader;
+    
     material := terrain.material;
-    material.shader = ctx.resources.lighting.shader;
+    material.shader = lighting.shader;
 
-    if terrain.dirty {
+    if terrain.mesh_dirty {
         update_terrain_mesh(terrain);
     }
+    if terrain.splatmap_dirty {
+        pixels := build_splatmap_pixels(terrain);
+        UpdateTexture(terrain.splatmap, pixels.data);
+        terrain.splatmap_dirty = false;
+    }
+
+    terrain_size := Vector2.{
+        xx (terrain.width * terrain.cell_size),
+        xx (terrain.height * terrain.cell_size),
+    };
+    SetShaderValue(lighting.shader, lighting.loc_terrain_size, *terrain_size, .SHADER_UNIFORM_VEC2);
+    
     
     DrawMesh(terrain.mesh, material, MatrixIdentity());
 }
@@ -196,7 +213,19 @@ load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) 
     resources.target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
     SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
 
-    init_lighting(*resources.lighting);
+    init_lighting(*resources.lighting, "shaders/lighting.fs");
+    init_lighting(*resources.terrain_shader, "shaders/terrain.fs");
+
+    shader := resources.terrain_shader.shader;
+
+    sand_index := cast(int) ShaderLocationIndex.SHADER_LOC_MAP_ROUGHNESS;
+    rock_index := cast(int) ShaderLocationIndex.SHADER_LOC_MAP_OCCLUSION;
+
+    shader.locs[sand_index] = GetShaderLocation(shader, "texture3");
+    shader.locs[rock_index] = GetShaderLocation(shader, "texture4");
+
+    assert(shader.locs[sand_index] != -1);
+    assert(shader.locs[rock_index] != -1);
     
     resources.font = load_font();
     resources.assets = assets;
@@ -205,6 +234,7 @@ load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) 
 
 unload_render_resources :: (resources: *Render_Resources) {
     destroy_lighting(*resources.lighting);
+    destroy_lighting(*resources.terrain_shader);
     UnloadFont(resources.font);
     UnloadRenderTexture(resources.target);
 }

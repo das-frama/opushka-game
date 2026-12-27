@@ -4,6 +4,7 @@ Lighting_Shader :: struct {
     loc_sun_direction: s32;
     loc_ambient: s32;
     loc_diffuse: s32;
+    loc_terrain_size: s32;
 }
 
 sun_direction :: (sun: *Sun) -> Vector3 {
@@ -13,16 +14,19 @@ sun_direction :: (sun: *Sun) -> Vector3 {
     return .{ cos(el) * sin(az), sin(el), cos(el) * cos(az) };
 }
 
-init_lighting :: (lighting: *Lighting_Shader) {
+init_lighting :: (lighting: *Lighting_Shader, fragment_path: string) {
+    assert(FileExists(temp_c_string(fragment_path)));
+    
     lighting.shader = LoadShader(
         "shaders/lighting.vs",
-        "shaders/lighting.fs",
+        temp_c_string(fragment_path),
     );
 
     shader := lighting.shader;
     lighting.loc_sun_direction = GetShaderLocation(shader, "sunDirection");
     lighting.loc_ambient = GetShaderLocation(shader, "ambient");
     lighting.loc_diffuse = GetShaderLocation(shader, "diffuse");
+    lighting.loc_terrain_size = GetShaderLocation(shader, "terrainSize");
 }
 
 destroy_lighting :: (lighting: *Lighting_Shader) {
