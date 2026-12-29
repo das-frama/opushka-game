@@ -104,10 +104,6 @@ get_model :: (ctx: *Render_Context, id: Model_ID) -> *Model {
 
 #scope_file
 
-// #run {
-//     test_register_models();
-// }
-
 test_register_models :: (catalog: *Asset_Catalog) {
     a := register_model(catalog, "trees/birch.glb");
     b := register_model(catalog, "trees/spruce.glb");

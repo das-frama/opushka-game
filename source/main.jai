@@ -20,8 +20,8 @@
 #load "editor_ui.jai";
 #load "serialization.jai";
 
-VIRTUAL_HEIGHT :: 900;
-ASPECT_RATIO   :: 16.0 / 9.0;
+VIRTUAL_HEIGHT :: 1200;
+ASPECT_RATIO   :: 16.0 / 10.0;
 WINDOW_SCALE   :: 1;
 
 VIRTUAL_WIDTH :: cast(s32) (VIRTUAL_HEIGHT * ASPECT_RATIO);
@@ -31,8 +31,8 @@ WINDOW_HEIGHT :: VIRTUAL_HEIGHT * WINDOW_SCALE;
 
 main :: () {
     game: Game;
-    SetConfigFlags(.FLAG_WINDOW_RESIZABLE | .FLAG_WINDOW_HIGHDPI);
     
+    SetConfigFlags(.FLAG_WINDOW_RESIZABLE);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Opushka");
     defer CloseWindow();
     

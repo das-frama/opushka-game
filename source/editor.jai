@@ -1,7 +1,8 @@
 SAVE_PATH :: "village.opushka";
 
 Editor :: struct {
-    tool: Editor_Tool = .PAINT_TERRAIN;
+    tool: Editor_Tool = .SELECT;
+    selected_material: Terrain_Material = .GRASS;
 
     position: Vector2;
 
@@ -13,27 +14,65 @@ Editor :: struct {
     brush_tiles: [..]Vector2i;
     flatten_height: float;
 
-    selected_material: Terrain_Material;
     selected_kind: Entity_Kind;
     selected_entity: Entity_ID;
     hit_position: Vector3;
 
     ui_captured_mouse: bool;
+
+    font: Font;
+    terrain_materials: [#run enum_names(Terrain_Material).count]Texture2D;
+
+    initialized: bool;
 }
 
 Editor_Tool :: enum {
     SELECT;
-    PAINT_TERRAIN;
+    SCULPT;
+    PAINT;
+    PLACE;
+    VEGETATION;
+}
+
+Sculpt_Mode :: enum {
     RAISE;
     LOWER;
     SMOOTH;
     FLATTEN;
-    PLACE_ENTITY;
-    REMOVE_ENTITY;
-    PAINT_VEGETATION;
+}
+
+init_editor :: (editor: *Editor) {
+    assert(!editor.initialized);
+    
+    init_editor_ui(editor);
+
+    // Load materials.
+    editor.terrain_materials[Terrain_Material.GRASS] = LoadTexture("assets/textures/grass.png");
+    editor.terrain_materials[Terrain_Material.DIRT] = LoadTexture("assets/textures/dirt.png");
+    editor.terrain_materials[Terrain_Material.SAND] = LoadTexture("assets/textures/sand.png");
+    editor.terrain_materials[Terrain_Material.ROCK] = LoadTexture("assets/textures/rock.png");
+
+    editor.initialized = true;
+}
+
+destroy_editor :: (editor: *Editor) {
+    assert(editor.initialized);
+    
+    destroy_editor_ui(editor);
+    array_free(editor.brush_tiles);
+    
+    // Unload materials.
+    UnloadTexture(editor.terrain_materials[Terrain_Material.GRASS]);
+    UnloadTexture(editor.terrain_materials[Terrain_Material.DIRT]);
+    UnloadTexture(editor.terrain_materials[Terrain_Material.SAND]);
+    UnloadTexture(editor.terrain_materials[Terrain_Material.ROCK]);
+    
+    editor.initialized = false;
 }
 
 enter_editor :: (game: *Game) {
+    assert(game.editor.initialized);
+    
     game.input = .{};
     player := get_player(game);
 
@@ -46,6 +85,8 @@ enter_editor :: (game: *Game) {
 }
 
 leave_editor :: (game: *Game) {
+    assert(game.editor.initialized);
+    
     game.mode = .PLAY;
     game.editor.has_hovered_tile = false;
     game.editor.ui_captured_mouse = false;
@@ -54,6 +95,7 @@ leave_editor :: (game: *Game) {
 
 update_editor :: (game: *Game, dt: float) {
     editor := *game.editor;
+    assert(editor.initialized);
     camera := *game.camera;
 
     mouse := GetMousePosition();
@@ -96,6 +138,7 @@ update_editor :: (game: *Game, dt: float) {
 
 update_editor_hover :: (game: *Game) {
     editor := *game.editor;
+    assert(editor.initialized);
     terrain := *game.world.terrain; 
  
     editor.has_hovered_tile = false;
@@ -143,6 +186,8 @@ update_editor_hover :: (game: *Game) {
 }
 
 draw_editor :: (editor: *Editor, terrain: *Terrain) {
+    assert(editor.initialized);
+    
     for tile: editor.brush_tiles {
         draw_tile_outline(terrain, tile.x, tile.y, RAYWHITE);
     }
@@ -166,17 +211,14 @@ apply_editor_tool :: (game: *Game, dt: float) {
     if editor.ui_captured_mouse return;
     if !IsMouseButtonDown(MOUSE_LEFT_BUTTON) return;
 
-    if editor.tool == .FLATTEN && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
-        editor.flatten_height = editor.hit_position.y;
-    }
-
     if editor.tool == {
-        case .PAINT_TERRAIN;
+        case .PAINT;
             paint_terrain(editor, terrain);
-        case .RAISE; #through;
-        case .LOWER; #through;
-        case .FLATTEN; #through;
-        case .SMOOTH;
+        case .SCULPT;
+            mode := get_sculpt_mode();
+            if mode == .FLATTEN && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
+                editor.flatten_height = editor.hit_position.y;
+            }
             sculpt_terrain(editor, terrain, dt);
     }
 }
@@ -227,6 +269,7 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
 
     changed := false;
 
+    mode := get_sculpt_mode();
     for z: min_z .. max_z {
         for x: min_x .. max_x {
             p := terrain_vertex(terrain, x, z);
@@ -246,7 +289,7 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
             new_height := height;
 
             amount := strength * weight * dt;
-            if editor.tool == {
+            if mode == {
                 case .RAISE; 
                     new_height += amount;
                 case .LOWER;
@@ -274,4 +317,12 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
 
         terrain.mesh_dirty = true;
     }
+}
+
+get_sculpt_mode :: () -> Sculpt_Mode {
+    if IsKeyDown(.KEY_F)            return .FLATTEN;
+    if IsKeyDown(.KEY_LEFT_CONTROL) return .SMOOTH;
+    if IsKeyDown(.KEY_LEFT_SHIFT)   return .LOWER;
+
+    return .RAISE;
 }

@@ -68,7 +68,7 @@ find_entity :: (storage: *Entity_Storage, id: Entity_ID) -> *Entity {
 }
 
 destroy_entity :: (storage: *Entity_Storage, id: Entity_ID) -> bool {
-    if id.index >= storage.slots.count return false;
+    if id.index < 0 || id.index >= storage.slots.count return false;
     
     slot := *storage.slots[id.index];
     if !slot.occupied || slot.generation != id.generation return false;

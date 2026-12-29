@@ -45,12 +45,15 @@ init_game :: (game: *Game) {
     
     spawn_player(game);
     update_camera(game);
+
+    init_editor(*game.editor);
 }
 
 destroy_game :: (game: *Game) {
+    destroy_editor(*game.editor);
+    
     destroy_assets(game.resources.assets);
     
-    array_free(game.editor.brush_tiles);
     array_free(game.inspector.history);
     destroy_world(*game.world);
 }

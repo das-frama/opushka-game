@@ -1,4 +1,4 @@
-EDITOR_PANEL_WIDTH :: 240;
+EDITOR_PANEL_WIDTH :: 320;
 
 UI_Layout :: struct {
     x, y: float;
@@ -8,39 +8,38 @@ UI_Layout :: struct {
     row_height := 28.0;
 }
 
+init_editor_ui :: (editor: *Editor) {
+    font_size :: 18;
+    editor.font = load_font("assets/fonts/Bluecurve-Regular.ttf", font_size, true);
+    GuiSetFont(editor.font);
+    GuiSetStyle(.DEFAULT, xx GuiDefaultProperty.TEXT_SIZE, font_size);
+}
+
+destroy_editor_ui :: (editor: *Editor) {
+    UnloadFont(editor.font);
+}
+
 draw_editor_ui :: (editor: *Editor, sun: *Sun) {
-    panel := editor_panel_bounds();
-    GuiPanel(panel, "OPUSHKA EDITOR");
-
-    ui := UI_Layout.{
-        x = panel.x + 12,
-        y = panel.y + 36,
-        width = panel.width - 24,
-    };
-
-    GuiLabel(ui_row(*ui), "TOOLS");
-
-    row := ui_row(*ui);
-    ui_tool(editor, ui_column(row, 0, 2), .SELECT, "Select");
-    ui_tool(editor, ui_column(row, 1, 2), .PAINT_TERRAIN, "Paint");
+    ui := begin_editor_panel();
     
-    row = ui_row(*ui);
-    ui_tool(editor, ui_column(row, 0, 2), .RAISE, "Raise");
-    ui_tool(editor, ui_column(row, 1, 2), .LOWER, "Lower");
+    draw_tool_selector(editor, *ui);
     
-    row = ui_row(*ui);
-    ui_tool(editor, ui_column(row, 0, 2), .SMOOTH, "Smooth");
-    ui_tool(editor, ui_column(row, 1, 2), .FLATTEN, "Flatten");
+    ui_space(*ui);
 
-    ui.y += 12;
-
-    if editor.tool == .PAINT_TERRAIN {
-        draw_materials_controls(editor, *ui);
+    if #complete editor.tool == {
+        case .SELECT;
+            draw_selection_controls(editor, *ui);
+        case .SCULPT;
+            draw_sculpt_controls(editor, *ui);
+        case .PAINT;
+            draw_paint_controls(editor, *ui);
+        case .PLACE;
+            draw_placement_controls(editor, *ui);
+        case .VEGETATION;
+            draw_vegetation_controls(editor, *ui);
     }
-
-    if editor.tool != .SELECT {
-        draw_brush_controls(editor, *ui);
-    }
+    
+    ui_space(*ui);
 
     draw_sun_controls(sun, *ui);
 }
@@ -49,39 +48,121 @@ editor_panel_bounds :: () -> Rectangle {
     return .{0, 0, EDITOR_PANEL_WIDTH, xx GetScreenHeight()};
 }
 
-draw_materials_controls :: (editor: *Editor, ui: *UI_Layout) {
-    GuiGroupBox(ui_row(ui), "Terrain");
+#scope_file 
+
+draw_tool_selector :: (editor: *Editor, ui: *UI_Layout) {
+    GuiLabel(ui_row(ui), "Инструменты");
     
-    if GuiButton(ui_row(ui), "Grass") {
+    row := ui_row(ui);
+    ui_tool(editor, ui_column(row, 0, 2), .SELECT, "Выбор");
+    ui_tool(editor, ui_column(row, 1, 2), .SCULPT, "Рельеф");
+    
+    row = ui_row(ui);
+    ui_tool(editor, ui_column(row, 0, 2), .PAINT, "Покраска");
+    ui_tool(editor, ui_column(row, 1, 2), .PLACE, "Объекты");
+    
+    ui_tool(editor, ui_row(ui), .VEGETATION, "Растительность");
+}
+
+draw_selection_controls :: (editor: *Editor, ui: *UI_Layout) {
+    // todo
+}
+
+draw_sculpt_controls :: (editor: *Editor, ui: *UI_Layout) {
+    draw_brush_radius(editor, ui);
+    draw_brush_strength(editor, ui);
+
+    ui_space(ui);
+
+    GuiLabel(ui_row(ui), "ЛКМ – поднять");
+    GuiLabel(ui_row(ui), "Shift – опустить");
+    GuiLabel(ui_row(ui), "Ctrl – сгладить");
+    GuiLabel(ui_row(ui), "F – выровнять");
+}
+
+draw_paint_controls :: (editor: *Editor, ui: *UI_Layout) {
+    draw_materials_controls(editor, ui);
+
+    ui_space(ui);
+
+    draw_brush_radius(editor, ui);
+
+    ui_space(ui);
+
+    GuiLabel(ui_row(ui), "Shift – взять образец");
+}
+
+draw_materials_controls :: (editor: *Editor, ui: *UI_Layout) {
+    GuiLabel(ui_row(ui), "Материал");
+    
+    row := ui_row(ui);
+    if gui_image_button(ui_column(row, 0, 4), editor.terrain_materials[Terrain_Material.GRASS]) {
         editor.selected_material = .GRASS;
     }
-    if GuiButton(ui_row(ui), "Dirt") {
+    if gui_image_button(ui_column(row, 1, 4), editor.terrain_materials[Terrain_Material.DIRT]) {
         editor.selected_material = .DIRT;
     }
-    if GuiButton(ui_row(ui), "Sand") {
+    if gui_image_button(ui_column(row, 2, 4), editor.terrain_materials[Terrain_Material.SAND]) {
         editor.selected_material = .SAND;
     }
-    if GuiButton(ui_row(ui), "Rock") {
+    if gui_image_button(ui_column(row, 3, 4), editor.terrain_materials[Terrain_Material.ROCK]) {
         editor.selected_material = .ROCK;
     }
 }
 
-draw_brush_controls :: (editor: *Editor, ui: *UI_Layout) {
-    GuiGroupBox(ui_row(ui), "Brush");
-    GuiLabel(ui_row(ui), "Radius");
+draw_placement_controls :: (editor: *Editor, ui: *UI_Layout) {
+    // todo
+}
+
+draw_vegetation_controls :: (editor: *Editor, ui: *UI_Layout) {
+    // todo
+}
+
+draw_brush_radius :: (editor: *Editor, ui: *UI_Layout) {
+    GuiLabel(ui_row(ui), "Радиус");
     
     radius: float = xx editor.brush_radius;
     GuiSliderBar(ui_row(ui), null, null, *radius, 0, 10);
     editor.brush_radius = xx round(radius);
 }
 
-draw_sun_controls :: (sun: *Sun, ui: *UI_Layout) {
-    GuiGroupBox(ui_row(ui), "Sun");
+draw_brush_strength :: (editor: *Editor, ui: *UI_Layout) {
+    GuiLabel(ui_row(ui), "Сила кисти");
     
-    GuiSliderBar(ui_row(ui), "Azimuth", null, *sun.azimuth, 0, 360);
+    strength: float = xx editor.brush_strength;
+    GuiSliderBar(ui_row(ui), null, null, *strength, 0, 10);
+    editor.brush_strength = xx round(strength);
+}
+
+draw_sun_controls :: (sun: *Sun, ui: *UI_Layout) {
+    GuiLabel(ui_row(ui), "Солнце");
+    
+    GuiLabel(ui_row(ui), "Азимут");
+    GuiSliderBar(ui_row(ui), null, null, *sun.azimuth, 0, 360);
+    
+    GuiLabel(ui_row(ui), "Высота");
     GuiSliderBar(ui_row(ui), "Elevation", null, *sun.elevation, 0, 90);
-    GuiSliderBar(ui_row(ui), "Ambient", null, *sun.ambient, 0, 1);
-    GuiSliderBar(ui_row(ui), "Diffuse", null, *sun.diffuse, 0, 1.5);
+    
+    GuiLabel(ui_row(ui), "Фоновый свет");
+    GuiSliderBar(ui_row(ui), null, null, *sun.ambient, 0, 1);
+    
+    GuiLabel(ui_row(ui), "Рассеяный свет");
+    GuiSliderBar(ui_row(ui), null, null, *sun.diffuse, 0, 1.5);
+}
+
+begin_editor_panel :: () -> UI_Layout {
+    panel := editor_panel_bounds();
+    GuiPanel(panel, "Редактор Опушки");
+    
+    return UI_Layout.{
+        x = panel.x + 12,
+        y = panel.y + 36,
+        width = panel.width - 24,
+    };
+}
+
+ui_space :: inline (ui: *UI_Layout, amount := 12.0) {
+    ui.y += amount;
 }
 
 ui_row :: (ui: *UI_Layout, height := 0.0) -> Rectangle {
@@ -108,4 +189,26 @@ ui_tool :: (editor: *Editor, bounds: Rectangle, tool: Editor_Tool, label: string
 
     GuiToggle(bounds, temp_c_string(label), *active);
     if active editor.tool = tool;
+}
+
+gui_image_button :: (bounds: Rectangle, tex: Texture2D, padding := 4.0) -> GuiResult {
+    clicked := GuiButton(bounds, "");
+
+    dest := Rectangle.{
+        x = bounds.x + padding,
+        y = bounds.y + padding,
+        width  = bounds.width - padding * 2,
+        height = bounds.height - padding * 2,
+    };
+
+    src := Rectangle.{ 0, 0, xx tex.width, xx tex.height };
+
+    tint := WHITE;
+    if GuiGetState() == xx GuiState.STATE_DISABLED {
+        tint = Fade(WHITE, 0.4);
+    }
+
+    DrawTexturePro(tex, src, dest, .{}, 0, tint);
+
+    return clicked;
 }

@@ -69,7 +69,7 @@ draw_ui :: (game: *Game) {
     }
 }
 
-load_font :: () -> Font {
+load_font :: (path: string, size := FONT_SIZE, smooth := true) -> Font {
     codepoints: [256]s32;
     count := 0;
 
@@ -92,13 +92,15 @@ load_font :: () -> Font {
     count += 1;
 
     font := LoadFontEx(
-        "assets/fonts/DepartureMono-Regular.otf",
-        FONT_SIZE,
+        temp_c_string(path),
+        xx size,
         codepoints.data,
         xx count,
     );
     
-    SetTextureFilter(font.texture, .TEXTURE_FILTER_POINT);
+    filter := TextureFilter.TEXTURE_FILTER_POINT;
+    if smooth filter = TextureFilter.TEXTURE_FILTER_TRILINEAR;
+    SetTextureFilter(font.texture, filter);
 
     return font;
 }

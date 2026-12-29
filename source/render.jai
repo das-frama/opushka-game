@@ -89,8 +89,7 @@ draw_game :: (game: *Game) {
             draw_ui(game);
         }
 
-        DrawFPS(10, 10);
-        draw_tps(game.tps, .{10, 30});
+        draw_frame_stats(game.tps, .{ WINDOW_WIDTH - 80, 10 });
     EndDrawing();
 }
 
@@ -201,12 +200,17 @@ draw_terrain :: (ctx: *Render_Context) {
     DrawMesh(terrain.mesh, material, MatrixIdentity());
 }
 
-draw_tps :: (tps: float, pos: Vector2i) {
-    DrawText(temp_c_string(tprint("% TPS", tps)), pos.x, pos.y, 20, LIME);
+draw_frame_stats :: (tps: float, pos: Vector2i) {
+    base := pos;
+    DrawFPS(base.x, base.y);
+    base.y += 22;
+
+    tps_fmt := formatFloat(tps, trailing_width = 0);
+    DrawText(temp_c_string(tprint("% TPS", tps_fmt)), base.x, base.y, 20, LIME);
 }
 
 interpolated_position :: inline (entity: *Entity, alpha: float) -> Vector2 {
-    return entity.previous_position + (entity.position - entity.previous_position) * alpha;
+    return lerp(entity.previous_position, entity.position, alpha);
 }
 
 load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) {
@@ -227,7 +231,7 @@ load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) 
     assert(shader.locs[sand_index] != -1);
     assert(shader.locs[rock_index] != -1);
     
-    resources.font = load_font();
+    resources.font = load_font("assets/fonts/DepartureMono-Regular.otf");
     resources.assets = assets;
 }
     
