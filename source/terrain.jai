@@ -1,9 +1,9 @@
 Terrain :: struct {
     width, height: int;
     cell_size := 1.0;
-    
-    heights: []float;
-    materials: []Terrain_Material;
+
+    heights: [] float;
+    materials: [] Terrain_Material;
 
     mesh: Mesh;
     material: Material;
@@ -30,7 +30,7 @@ init_terrain :: (terrain: *Terrain, width: int, height: int, cell_size := 1.0) {
     terrain.cell_size = cell_size;
 
     terrain.materials = NewArray(width * height, Terrain_Material);
-    terrain.heights = NewArray((width+1) * (height+1), float);
+    terrain.heights = NewArray((width + 1) * (height + 1), float);
 
     for *terrain.materials {
         it.* = .GRASS;
@@ -42,10 +42,10 @@ init_terrain :: (terrain: *Terrain, width: int, height: int, cell_size := 1.0) {
     terrain.material = LoadMaterialDefault();
 
     grass := load_terrain_texture("assets/textures/grass.png");
-    dirt  := load_terrain_texture("assets/textures/dirt.png");
-    sand  := load_terrain_texture("assets/textures/sand.png");
-    rock  := load_terrain_texture("assets/textures/rock.png");
-    
+    dirt := load_terrain_texture("assets/textures/dirt.png");
+    sand := load_terrain_texture("assets/textures/sand.png");
+    rock := load_terrain_texture("assets/textures/rock.png");
+
     SetMaterialTexture(*terrain.material, .MATERIAL_MAP_ALBEDO, grass);
     SetMaterialTexture(*terrain.material, .MATERIAL_MAP_NORMAL, dirt);
     SetMaterialTexture(*terrain.material, .MATERIAL_MAP_ROUGHNESS, sand);
@@ -55,7 +55,7 @@ init_terrain :: (terrain: *Terrain, width: int, height: int, cell_size := 1.0) {
 destroy_terrain :: (terrain: *Terrain) {
     UnloadMaterial(terrain.material);
     UnloadMesh(terrain.mesh);
-    
+
     array_free(terrain.materials);
     array_free(terrain.heights);
 }
@@ -67,7 +67,7 @@ load_terrain_texture :: (path: string) -> Texture2D {
     GenTextureMipmaps(*texture);
 
     SetTextureWrap(texture, .TEXTURE_WRAP_REPEAT);
-    
+
     SetTextureFilter(texture, .TEXTURE_FILTER_TRILINEAR);
     SetTextureFilter(texture, .TEXTURE_FILTER_ANISOTROPIC_8X);
 
@@ -79,7 +79,7 @@ cell_index :: inline (t: *Terrain, x: int, z: int) -> int {
 }
 
 vertex_index :: inline (t: *Terrain, x: int, z: int) -> int {
-    return z * (t.width+1) + x;
+    return z * (t.width + 1) + x;
 }
 
 cell_in_bounds :: inline (t: *Terrain, x: int, z: int) -> bool {
@@ -93,15 +93,15 @@ vertex_in_bounds :: inline (t: *Terrain, x: int, z: int) -> bool {
 terrain_vertex :: inline (t: *Terrain, x: int, z: int) -> Vector3 {
     h := t.heights[vertex_index(t, x, z)];
 
-    return .{cast(float) (x * t.cell_size), h, cast(float) z * t.cell_size };
+    return .{ cast(float) (x * t.cell_size), h, cast(float) z * t.cell_size };
 }
 
 terrain_cell :: inline (t: *Terrain, x: int, z: int) -> Terrain_Cell {
     return .{
         terrain_vertex(t, x, z),
-        terrain_vertex(t, x+1, z),
-        terrain_vertex(t, x+1, z+1),
-        terrain_vertex(t, x, z+1),
+        terrain_vertex(t, x + 1, z),
+        terrain_vertex(t, x + 1, z + 1),
+        terrain_vertex(t, x, z + 1),
     };
 }
 
@@ -112,35 +112,35 @@ terrain_height_at :: (t: *Terrain, p: Vector2) -> float {
     gx = clamp(gx, 0.0, cast(float) t.width);
     gz = clamp(gz, 0.0, cast(float) t.height);
 
-    x := min(cast(int) floor(gx), t.width-1);
-    z := min(cast(int) floor(gz), t.height-1);
+    x := min(cast(int) floor(gx), t.width - 1);
+    z := min(cast(int) floor(gz), t.height - 1);
 
     u := gx - cast(float) x;
     v := gz - cast(float) z;
 
     a := t.heights[vertex_index(t, x, z)];
-    b := t.heights[vertex_index(t, x+1, z)];
-    c := t.heights[vertex_index(t, x+1, z+1)];
-    d := t.heights[vertex_index(t, x, z+1)];
+    b := t.heights[vertex_index(t, x + 1, z)];
+    c := t.heights[vertex_index(t, x + 1, z + 1)];
+    d := t.heights[vertex_index(t, x, z + 1)];
 
     if u > v {
-        return a + u * (b-a) + v * (c-b);
+        return a + u * (b - a) + v * (c - b);
     }
 
-    return a + v * (d-a) + u * (c-d);
+    return a + v * (d - a) + u * (c - d);
 }
 
 terrain_position :: (t: *Terrain, p: Vector2) -> Vector3 {
-    return .{p.x, terrain_height_at(t, p), p.y};
+    return .{ p.x, terrain_height_at(t, p), p.y };
 }
 
 add_hill :: (t: *Terrain, center: Vector2, height: float, sigma: float) {
-    for z: 0 .. t.height {
+    for z: 0..t.height {
         for x: 0..t.width {
             dx := cast(float) x * t.cell_size - center.x;
             dz := cast(float) z * t.cell_size - center.y;
 
-            distance_sq := dx*dx + dz*dz;
+            distance_sq := dx * dx + dz * dz;
             influence := exp(-distance_sq / (2.0 * sigma * sigma));
             index := vertex_index(t, x, z);
             t.heights[index] += height * influence;
@@ -150,7 +150,7 @@ add_hill :: (t: *Terrain, center: Vector2, height: float, sigma: float) {
 
 is_cell_walkable :: (t: *Terrain, x: int, z: int) -> bool {
     if !cell_in_bounds(t, x, z) return false;
-    
+
     cell := terrain_cell(t, x, z);
 
     n1 := triangle_normal(cell.a, cell.d, cell.c);
@@ -165,14 +165,14 @@ is_cell_walkable :: (t: *Terrain, x: int, z: int) -> bool {
 }
 
 is_terrain_walkable :: (t: *Terrain, bounds: Rectangle) -> bool {
-    x_min : s32 = xx floor(bounds.x / t.cell_size);
-    x_max : s32 = xx (ceil((bounds.x + bounds.width) / t.cell_size) - 1);
-    
-    z_min : s32 = xx floor(bounds.y / t.cell_size);
-    z_max : s32 = xx (ceil((bounds.y + bounds.height) / t.cell_size) - 1);
+    x_min: s32 = xx floor(bounds.x / t.cell_size);
+    x_max: s32 = xx (ceil((bounds.x + bounds.width) / t.cell_size) - 1);
 
-    for z : z_min .. z_max {
-        for x : x_min .. x_max {
+    z_min: s32 = xx floor(bounds.y / t.cell_size);
+    z_max: s32 = xx (ceil((bounds.y + bounds.height) / t.cell_size) - 1);
+
+    for z: z_min..z_max {
+        for x: x_min..x_max {
             if !is_cell_walkable(t, x, z) return false;
         }
     }
@@ -190,9 +190,9 @@ build_terrain_mesh :: (terrain: *Terrain) {
     mesh.normals = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
     mesh.colors = xx MemAlloc(xx (mesh.vertexCount * 4 * size_of(u8)));
     mesh.texcoords = xx MemAlloc(xx (mesh.vertexCount * 2 * size_of(float)));
-    
+
     fill_terrain_mesh(terrain);
-    
+
     UploadMesh(*terrain.mesh, true);
 
     build_splatmap(terrain);
@@ -205,7 +205,7 @@ update_terrain_mesh :: (terrain: *Terrain) {
     fill_terrain_mesh(terrain);
 
     mesh := terrain.mesh;
-    
+
     UpdateMeshBuffer(mesh, 0, mesh.vertices, xx (mesh.vertexCount * 3 * size_of(float)), 0);
     UpdateMeshBuffer(mesh, 2, mesh.normals, xx (mesh.vertexCount * 3 * size_of(float)), 0);
 
@@ -214,36 +214,36 @@ update_terrain_mesh :: (terrain: *Terrain) {
 
 fill_terrain_mesh :: (terrain: *Terrain) {
     mesh := *terrain.mesh;
-    
+
     index := 0;
-    for z: 0 .. terrain.height-1 {
-        for x: 0..terrain.width-1 {
+    for z: 0..terrain.height - 1 {
+        for x: 0..terrain.width - 1 {
             cell := terrain_cell(terrain, x, z);
             color := WHITE;
 
-            write_triangle(mesh, index+0, cell.a, cell.d, cell.c, color);
-            write_triangle(mesh, index+3, cell.a, cell.c, cell.b, color);
+            write_triangle(mesh, index, cell.a, cell.d, cell.c, color);
+            write_triangle(mesh, index + 3, cell.a, cell.c, cell.b, color);
 
             index += 6;
         }
     }
-    
+
     assert(index == mesh.vertexCount);
 }
 
 terrain_material_color :: (material: Terrain_Material) -> Color {
     if #complete material == {
         case .GRASS; return WHITE;
-        case .DIRT;  return WHITE;
-        case .SAND;  return WHITE;
-        case .ROCK;  return WHITE;
+        case .DIRT; return WHITE;
+        case .SAND; return WHITE;
+        case .ROCK; return WHITE;
     }
-} 
+}
 
 write_triangle :: (mesh: *Mesh, index: int, a: Vector3, b: Vector3, c: Vector3, color: Color) {
     normal := triangle_normal(a, b, c);
 
-    write_vertex(mesh, index + 0, a, normal, color);
+    write_vertex(mesh, index, a, normal, color);
     write_vertex(mesh, index + 1, b, normal, color);
     write_vertex(mesh, index + 2, c, normal, color);
 }
@@ -252,11 +252,11 @@ write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, co
     mesh.vertices[index * 3 + 0] = position.x;
     mesh.vertices[index * 3 + 1] = position.y;
     mesh.vertices[index * 3 + 2] = position.z;
-    
+
     mesh.normals[index * 3 + 0] = normal.x;
     mesh.normals[index * 3 + 1] = normal.y;
     mesh.normals[index * 3 + 2] = normal.z;
-    
+
     mesh.colors[index * 4 + 0] = color.r;
     mesh.colors[index * 4 + 1] = color.g;
     mesh.colors[index * 4 + 2] = color.b;
@@ -272,13 +272,13 @@ average_height :: (terrain: *Terrain, x: int, z: int) -> float {
     sum: float;
     count := 0;
 
-    for dz : -1 .. 1 {
-        for dx : -1 .. 1 {
+    for dz: -1..1 {
+        for dx: -1..1 {
             nx := x + dx;
             nz := z + dz;
 
             if !vertex_in_bounds(terrain, nx, nz) continue;
-            
+
             index := vertex_index(terrain, nx, nz);
             sum += terrain.heights[index];
             count += 1;
@@ -290,18 +290,18 @@ average_height :: (terrain: *Terrain, x: int, z: int) -> float {
 
 terrain_material_weights :: (material: Terrain_Material) -> Color {
     if #complete material == {
-        case .GRASS; return .{255, 0, 0, 0};
-        case .DIRT;  return .{0, 255, 0, 0};
-        case .SAND;  return .{0, 0, 255, 0};
-        case .ROCK;  return .{0, 0, 0, 255};
+        case .GRASS; return .{ 255, 0, 0, 0 };
+        case .DIRT; return .{ 0, 255, 0, 0 };
+        case .SAND; return .{ 0, 0, 255, 0 };
+        case .ROCK; return .{ 0, 0, 0, 255 };
     }
 }
 
-build_splatmap_pixels :: (terrain: *Terrain) -> []Color {
+build_splatmap_pixels :: (terrain: *Terrain) -> [] Color {
     map := NewArray(terrain.materials.count, Color,, allocator = temp);
-    
+
     for terrain.materials {
-         map[it_index] = terrain_material_weights(it);
+        map[it_index] = terrain_material_weights(it);
     }
 
     return map;

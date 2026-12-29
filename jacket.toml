@@ -1,0 +1,6 @@
+[project]
+entry = "source/main.jai"
+import-path = ["/Users/frama/jai/modules"]
+
+[lint.rules]
+unused_private_declaration = "allow"

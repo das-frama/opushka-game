@@ -9,9 +9,9 @@ UI :: struct {
     line_height := 24.0;
     label_width := 120.0;
 
-    primary: Color = .{225, 225, 215, 255};
-    secondary: Color = .{140, 150, 155, 255};
-    accent: Color = .{175, 205, 135, 255};
+    primary: Color = .{ 225, 225, 215, 255 };
+    secondary: Color = .{ 140, 150, 155, 255 };
+    accent: Color = .{ 175, 205, 135, 255 };
 
     selected_index: int;
     item_index: int;
@@ -45,7 +45,7 @@ ui_space :: (ui: *UI, height := 12.0) {
 ui_entity_reference :: (ui: *UI, world: *World, label: string, id: Entity_ID) -> bool {
     entity_target := find_entity(*world.storage, id);
     if !entity_target return false;
-    
+
     index := ui.item_index;
     ui.item_index += 1;
 
@@ -53,7 +53,7 @@ ui_entity_reference :: (ui: *UI, world: *World, label: string, id: Entity_ID) ->
 
     color := ui.primary;
     if selected color = ui.accent;
-    
+
     p := ui.cursor;
     ui_text(ui, label, p, ui.secondary);
     p.x += ui.label_width;
@@ -70,7 +70,7 @@ draw_ui :: (game: *Game) {
 }
 
 load_font :: (path: string, size := FONT_SIZE, smooth := true) -> Font {
-    codepoints: [256]s32;
+    codepoints: [256] s32;
     count := 0;
 
     // ASCII.
@@ -80,7 +80,7 @@ load_font :: (path: string, size := FONT_SIZE, smooth := true) -> Font {
     }
 
     // Кириллица А-Я
-    for i : 0x0410 .. 0x044F {
+    for i: 0x0410..0x044F {
         codepoints[count] = xx i;
         count += 1;
     }
@@ -97,7 +97,7 @@ load_font :: (path: string, size := FONT_SIZE, smooth := true) -> Font {
         codepoints.data,
         xx count,
     );
-    
+
     filter := TextureFilter.TEXTURE_FILTER_POINT;
     if smooth filter = TextureFilter.TEXTURE_FILTER_TRILINEAR;
     SetTextureFilter(font.texture, filter);

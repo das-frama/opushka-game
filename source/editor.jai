@@ -11,7 +11,7 @@ Editor :: struct {
 
     brush_radius := 2;
     brush_strength := 1.0;
-    brush_tiles: [..]Vector2i;
+    brush_tiles: [..] Vector2i;
     flatten_height: float;
 
     selected_kind: Entity_Kind;
@@ -21,7 +21,7 @@ Editor :: struct {
     ui_captured_mouse: bool;
 
     font: Font;
-    terrain_materials: [#run enum_names(Terrain_Material).count]Texture2D;
+    terrain_materials: [#run enum_names(Terrain_Material).count] Texture2D;
 
     initialized: bool;
 }
@@ -43,7 +43,7 @@ Sculpt_Mode :: enum {
 
 init_editor :: (editor: *Editor) {
     assert(!editor.initialized);
-    
+
     init_editor_ui(editor);
 
     // Load materials.
@@ -57,22 +57,22 @@ init_editor :: (editor: *Editor) {
 
 destroy_editor :: (editor: *Editor) {
     assert(editor.initialized);
-    
+
     destroy_editor_ui(editor);
     array_free(editor.brush_tiles);
-    
+
     // Unload materials.
     UnloadTexture(editor.terrain_materials[Terrain_Material.GRASS]);
     UnloadTexture(editor.terrain_materials[Terrain_Material.DIRT]);
     UnloadTexture(editor.terrain_materials[Terrain_Material.SAND]);
     UnloadTexture(editor.terrain_materials[Terrain_Material.ROCK]);
-    
+
     editor.initialized = false;
 }
 
 enter_editor :: (game: *Game) {
     assert(game.editor.initialized);
-    
+
     game.input = .{};
     player := get_player(game);
 
@@ -86,7 +86,7 @@ enter_editor :: (game: *Game) {
 
 leave_editor :: (game: *Game) {
     assert(game.editor.initialized);
-    
+
     game.mode = .PLAY;
     game.editor.has_hovered_tile = false;
     game.editor.ui_captured_mouse = false;
@@ -114,22 +114,22 @@ update_editor :: (game: *Game, dt: float) {
 
     editor.position += movement_direction(camera.yaw) * speed * dt;
 
-    if IsKeyPressed(.KEY_ONE)   editor.selected_material = .GRASS;
-    if IsKeyPressed(.KEY_TWO)   editor.selected_material = .DIRT;
+    if IsKeyPressed(.KEY_ONE) editor.selected_material = .GRASS;
+    if IsKeyPressed(.KEY_TWO) editor.selected_material = .DIRT;
     if IsKeyPressed(.KEY_THREE) editor.selected_material = .SAND;
-    if IsKeyPressed(.KEY_FOUR)  editor.selected_material = .ROCK;
+    if IsKeyPressed(.KEY_FOUR) editor.selected_material = .ROCK;
 
-    if IsKeyPressed(.KEY_LEFT_BRACKET)  editor.brush_radius -= 1;
+    if IsKeyPressed(.KEY_LEFT_BRACKET) editor.brush_radius -= 1;
     if IsKeyPressed(.KEY_RIGHT_BRACKET) editor.brush_radius += 1;
 
     editor.brush_radius = clamp(editor.brush_radius, 0, 10);
 
-    
+
     if IsKeyPressed(.KEY_F5) {
         success := save_level(*game.world, SAVE_PATH);
         print("Saved: %\n", success);
     }
-    
+
     if IsKeyPressed(.KEY_F9) {
         success := open_level(game, SAVE_PATH);
         print("Loaded: %\n", success);
@@ -139,8 +139,8 @@ update_editor :: (game: *Game, dt: float) {
 update_editor_hover :: (game: *Game) {
     editor := *game.editor;
     assert(editor.initialized);
-    terrain := *game.world.terrain; 
- 
+    terrain := *game.world.terrain;
+
     editor.has_hovered_tile = false;
 
     if editor.ui_captured_mouse return;
@@ -149,7 +149,7 @@ update_editor_hover :: (game: *Game) {
     if CheckCollisionPointRec(mouse, editor_panel_bounds()) {
         return;
     }
-    
+
     viewport := get_viewport();
 
     if viewport.width <= 0 || viewport.height <= 0 return;
@@ -158,11 +158,11 @@ update_editor_hover :: (game: *Game) {
     virtual_mouse := screen_to_virtual(mouse);
 
     ray := GetScreenToWorldRayEx(virtual_mouse, game.camera.base, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-    
+
     nearest := FLOAT32_INFINITY;
 
-    for z: 0 .. terrain.height - 1 {
-        for x: 0 .. terrain.width - 1 {
+    for z: 0..terrain.height - 1 {
+        for x: 0..terrain.width - 1 {
             cell := terrain_cell(terrain, x, z);
 
             hit_a := GetRayCollisionTriangle(ray, cell.a, cell.d, cell.c);
@@ -170,14 +170,14 @@ update_editor_hover :: (game: *Game) {
 
             if hit_a.hit && hit_a.distance < nearest {
                 nearest = hit_a.distance;
-                editor.hovered_tile = .{xx x, xx z};
+                editor.hovered_tile = .{ xx x, xx z };
                 editor.has_hovered_tile = true;
                 editor.hit_position = hit_a.point;
             }
 
             if hit_b.hit && hit_b.distance < nearest {
                 nearest = hit_b.distance;
-                editor.hovered_tile = .{xx x, xx z};
+                editor.hovered_tile = .{ xx x, xx z };
                 editor.has_hovered_tile = true;
                 editor.hit_position = hit_b.point;
             }
@@ -187,7 +187,7 @@ update_editor_hover :: (game: *Game) {
 
 draw_editor :: (editor: *Editor, terrain: *Terrain) {
     assert(editor.initialized);
-    
+
     for tile: editor.brush_tiles {
         draw_tile_outline(terrain, tile.x, tile.y, RAYWHITE);
     }
@@ -197,7 +197,7 @@ paint_terrain :: (editor: *Editor, terrain: *Terrain) {
     for tile: editor.brush_tiles {
         index := cell_index(terrain, tile.x, tile.y);
         if terrain.materials[index] == editor.selected_material continue;
-        
+
         terrain.materials[index] = editor.selected_material;
         terrain.splatmap_dirty = true;
     }
@@ -230,9 +230,9 @@ update_brush :: (editor: *Editor, terrain: *Terrain) {
 
     center := editor.hovered_tile;
     r := editor.brush_radius;
-    
-    for dy: -r .. r {
-        for dx: -r .. r {
+
+    for dy: -r..r {
+        for dx: -r..r {
             if !inside_brush(dx, dy, r) continue;
 
             x := center.x + dx;
@@ -240,14 +240,14 @@ update_brush :: (editor: *Editor, terrain: *Terrain) {
 
             if !cell_in_bounds(terrain, x, y) continue;
 
-            array_add(*editor.brush_tiles, Vector2i.{xx x, xx y});
+            array_add(*editor.brush_tiles, Vector2i.{ xx x, xx y });
         }
     }
-    
+
 }
 
 inside_brush :: inline (dx: int, dy: int, radius: int) -> bool {
-    return dx*dx + dy*dy <= radius*radius;
+    return dx * dx + dy * dy <= radius * radius;
 }
 
 sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
@@ -270,18 +270,18 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
     changed := false;
 
     mode := get_sculpt_mode();
-    for z: min_z .. max_z {
-        for x: min_x .. max_x {
+    for z: min_z..max_z {
+        for x: min_x..max_x {
             p := terrain_vertex(terrain, x, z);
 
             dx := p.x - center.x;
             dz := p.z - center.z;
 
-            distance := sqrt(dx*dx + dz*dz);
+            distance := sqrt(dx * dx + dz * dz);
             if distance >= radius continue;
 
             t := distance / radius;
-            weight := 1.0 - t*t * (3.0 - 2.0 * t);
+            weight := 1.0 - t * t * (3.0 - 2.0 * t);
 
             index := vertex_index(terrain, x, z);
 
@@ -290,7 +290,7 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
 
             amount := strength * weight * dt;
             if mode == {
-                case .RAISE; 
+                case .RAISE;
                     new_height += amount;
                 case .LOWER;
                     new_height -= amount;
@@ -320,9 +320,9 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
 }
 
 get_sculpt_mode :: () -> Sculpt_Mode {
-    if IsKeyDown(.KEY_F)            return .FLATTEN;
+    if IsKeyDown(.KEY_F) return .FLATTEN;
     if IsKeyDown(.KEY_LEFT_CONTROL) return .SMOOTH;
-    if IsKeyDown(.KEY_LEFT_SHIFT)   return .LOWER;
+    if IsKeyDown(.KEY_LEFT_SHIFT) return .LOWER;
 
     return .RAISE;
 }

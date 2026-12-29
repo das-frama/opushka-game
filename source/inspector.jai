@@ -1,10 +1,10 @@
 Inspector :: struct {
     opened: bool;
     selected: Entity_ID;
-    
+
     cursor: int;
 
-    history: [..]Inspector_Entity;
+    history: [..] Inspector_Entity;
 }
 
 Inspector_Entity :: struct {
@@ -31,8 +31,8 @@ inspector_follow :: (inspector: *Inspector, id: Entity_ID) {
     if id == inspector.selected return;
 
     array_add(*inspector.history, .{
-       id = inspector.selected,
-       cursor = inspector.cursor,
+        id = inspector.selected,
+        cursor = inspector.cursor,
     });
 
     inspector.selected = id;
@@ -56,7 +56,7 @@ toggle_inspector :: (game: *Game) {
     }
 
     player := get_player(game);
-    
+
     inspectable := find_nearest_entity(*game.world, player.position, .INSPECTABLE, player.id);
     if inspectable {
         inspector_open(*game.inspector, inspectable.id);
@@ -72,7 +72,7 @@ handle_inspector_input :: (inspector: *Inspector) {
     if IsKeyPressed(.KEY_UP) {
         inspector.cursor -= 1;
     }
-    
+
     if IsKeyPressed(.KEY_DOWN) {
         inspector.cursor += 1;
     }
@@ -85,26 +85,26 @@ draw_inspector :: (game: *Game) {
 
     entity := find_entity(*game.world.storage, inspector.selected);
     if !entity return;
-    
+
     ui := UI.{
         font = game.resources.font,
-        cursor = .{36, 36},
+        cursor = .{ 36, 36 },
 
         item_index = 0,
         selected_index = inspector.cursor,
         activate = IsKeyPressed(.KEY_ENTER),
     };
 
-    background := Color.{25, 28, 31, 240};
+    background := Color.{ 25, 28, 31, 240 };
 
-    ui_panel(.{20, 20, 320, 220}, background);
+    ui_panel(.{ 20, 20, 320, 220 }, background);
 
     ui_property(*ui, "ID", tprint("%", entity.id));
     ui_property(*ui, "Тип", tprint("%", entity.kind));
     ui_property(*ui, "Имя", entity.name);
     ui_property(*ui, "Позиция", tprint("%", entity.position));
     ui_property(*ui, "Включён", tprint("%", entity.enabled));
-    
+
     if ui_entity_reference(*ui, *game.world, "Цель", entity.target) {
         if find_entity(*game.world.storage, entity.target) {
             inspector_follow(inspector, entity.target);

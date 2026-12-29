@@ -3,22 +3,22 @@
 MAGIC_NUMBER :: u8.[#char "O", #char "P", #char "U", #char "S"];
 CURRENT_VERSION :: 1;
 
-TERRAIN_MAX_WIDTH  :: 9999;
+TERRAIN_MAX_WIDTH :: 9999;
 TERRAIN_MAX_HEIGHT :: 9999;
 
 Saved_Entity :: struct {
     kind: Entity_Kind;
     flags: Entity_Flags;
     model_id: Model_ID;
-    
+
     position: Vector2;
     speed: float;
     enabled: bool;
-    
+
     target_index: s32 = -1;
-    
+
     name_length: u32;
-    actions_count: u32;
+    actions_count: s64;
 }
 
 Saved_Action :: struct {
@@ -27,7 +27,7 @@ Saved_Action :: struct {
 }
 
 Level_File_Header :: struct {
-    magic: [4]u8;
+    magic: [4] u8;
     version: u32;
 
     width, height: u32;
@@ -39,7 +39,7 @@ Level_File_Header :: struct {
 #assert size_of(Level_File_Header) == 24;
 
 save_level :: (world: *World, path: string) -> bool {
-    buffer: [..]u8;
+    buffer: [..] u8;
     defer array_free(buffer);
 
     indices, entities_count := build_file_indices(*world.storage);
@@ -60,7 +60,7 @@ load_level :: (world: *World, path: string) -> bool {
     end := buffer.data + buffer.count;
 
     header: Level_File_Header;
-    
+
     if !read_bytes(*cursor, end, *header, size_of(Level_File_Header)) {
         return false;
     }
@@ -82,22 +82,22 @@ load_level :: (world: *World, path: string) -> bool {
             destroy_terrain(*new_terrain);
             destroy_all_entities(*new_storage);
         }
-    };
-    
+    }
+
     heights_size := new_terrain.heights.count * size_of(float);
     materials_size := new_terrain.materials.count * size_of(Terrain_Material);
-    
+
     if !read_bytes(*cursor, end, new_terrain.heights.data, heights_size) return false;
     if !read_bytes(*cursor, end, new_terrain.materials.data, materials_size) return false;
     if !deserialize_entities(*new_storage, *cursor, end, header.entities_count) return false;
-    
+
     if cursor != end return false;
-    
+
     build_terrain_mesh(*new_terrain);
-    
+
     destroy_terrain(*world.terrain);
     destroy_all_entities(*world.storage);
-    
+
     world.terrain = new_terrain;
     world.storage = new_storage;
 
@@ -112,11 +112,11 @@ validate_level_header :: (header: Level_File_Header, file_size: int) -> bool {
     if header.height == 0 || header.height > TERRAIN_MAX_HEIGHT return false;
     if !(header.cell_size > 0 && header.cell_size <= FLOAT32_MAX) return false;
 
-    width  := cast(s64) header.width;
+    width := cast(s64) header.width;
     height := cast(s64) header.height;
 
     header_size := size_of(Level_File_Header);
-    heights_size := (width+1) * (height+1) * size_of(float);
+    heights_size := (width + 1) * (height + 1) * size_of(float);
     materials_size := width * height * size_of(Terrain_Material);
     entities_min_size := cast(s64) header.entities_count * size_of(Saved_Entity);
 
@@ -124,8 +124,8 @@ validate_level_header :: (header: Level_File_Header, file_size: int) -> bool {
     return file_size >= minimum_size;
 }
 
-build_file_indices :: (storage: *Entity_Storage) -> ([]s32, s32) {
-    indices := NewArray(storage.entities.count, s32,, allocator=temp);
+build_file_indices :: (storage: *Entity_Storage) -> ([] s32, s32) {
+    indices := NewArray(storage.entities.count, s32,, allocator = temp);
     next_index: s32;
 
     for entity, index: storage.entities {
@@ -154,9 +154,9 @@ get_entire_size :: (storage: *Entity_Storage) -> int {
     return size;
 }
 
-serialize_header :: (buffer: *[..]u8, world: *World, entities_count: u32) {
+serialize_header :: (buffer: *[..] u8, world: *World, entities_count: u32) {
     header := Level_File_Header.{
-        magic = MAGIC_NUMBER, 
+        magic = MAGIC_NUMBER,
         version = CURRENT_VERSION,
         width = xx world.terrain.width,
         height = xx world.terrain.height,
@@ -164,19 +164,19 @@ serialize_header :: (buffer: *[..]u8, world: *World, entities_count: u32) {
         entities_count = entities_count,
     };
     header_size := size_of(Level_File_Header);
-    
+
     write_bytes(buffer, *header, header_size);
 }
 
-serialize_terrain :: (buffer: *[..]u8, terrain: *Terrain) {
+serialize_terrain :: (buffer: *[..] u8, terrain: *Terrain) {
     heights_size := terrain.heights.count * size_of(float);
     materials_size := terrain.materials.count * size_of(Terrain_Material);
-    
+
     write_bytes(buffer, terrain.heights.data, heights_size);
     write_bytes(buffer, terrain.materials.data, materials_size);
 }
 
-serialize_entities :: (buffer: *[..]u8, storage: *Entity_Storage, indices: []s32) {
+serialize_entities :: (buffer: *[..] u8, storage: *Entity_Storage, indices: [] s32) {
     for *entity, index: storage.entities {
         if indices[index] == -1 continue;
 
@@ -187,9 +187,9 @@ serialize_entities :: (buffer: *[..]u8, storage: *Entity_Storage, indices: []s32
             position = entity.position,
             speed = entity.speed,
             enabled = entity.enabled,
-            
+
             target_index = get_file_index(storage, indices, entity.target),
-            
+
             name_length = xx entity.name.count,
             actions_count = xx entity.actions.count,
         };
@@ -202,7 +202,7 @@ serialize_entities :: (buffer: *[..]u8, storage: *Entity_Storage, indices: []s32
                 state = action.state,
                 target_index = get_file_index(storage, indices, action.target),
             };
-            write_bytes(buffer, *saved_action, size_of(Saved_Action)); 
+            write_bytes(buffer, *saved_action, size_of(Saved_Action));
         }
     }
 }
@@ -230,40 +230,40 @@ deserialize_entities :: (storage: *Entity_Storage, cursor: **u8, end: *u8, count
         if saved.target_index >= 0 && saved.target_index < loaded_ids.count {
             entity.target = loaded_ids[saved.target_index];
         }
-        
+
         if saved.name_length > 0 {
             entity.name.count = saved.name_length;
             entity.name.data = xx alloc(entity.name.count);
             if !read_bytes(cursor, end, entity.name.data, entity.name.count) return false;
         }
-            
+
         if saved.actions_count > 0 {
-            for i: 0 .. saved.actions_count - 1 {
+            for i: 0..saved.actions_count - 1 {
                 action: Saved_Action;
-    
+
                 if !read_bytes(cursor, end, *action, size_of(Saved_Action)) return false;
-                
+
                 array_add(*entity.actions, .{
                     state = action.state,
-                    target = ifx action.target_index >= 0 && action.target_index < loaded_ids.count 
+                    target = ifx action.target_index >= 0 && action.target_index < loaded_ids.count
                         then loaded_ids[action.target_index] else .{},
                 });
             }
         }
     }
-    
+
     return true;
 }
 
-#scope_file 
+#scope_file
 
-write_bytes :: (buffer: *[..]u8, data: *void, size: int) {
+write_bytes :: (buffer: *[..] u8, data: *void, size: int) {
     if size == 0 return;
 
     offset := buffer.count;
-    array_resize(buffer, offset+size, false);
+    array_resize(buffer, offset + size, false);
 
-    memcpy(buffer.data+offset, data, size);
+    memcpy(buffer.data + offset, data, size);
 }
 
 read_bytes :: (cursor: **u8, end: *u8, dest: *void, size: int) -> bool {
@@ -273,15 +273,15 @@ read_bytes :: (cursor: **u8, end: *u8, dest: *void, size: int) -> bool {
 
     memcpy(dest, cursor.*, size);
     cursor.* += size;
-    
+
     return true;
 }
 
-get_file_index :: (storage: *Entity_Storage, indices: []s32, id: Entity_ID) -> s32 {
+get_file_index :: (storage: *Entity_Storage, indices: [] s32, id: Entity_ID) -> s32 {
     if !find_entity(storage, id) return -1;
-    
+
     dense_index := storage.slots[id.index].dense_index;
     assert(dense_index >= 0 && dense_index < indices.count);
-    
+
     return indices[dense_index];
 }

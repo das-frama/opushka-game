@@ -13,7 +13,7 @@ Model_Asset :: struct {
 }
 
 Asset_Catalog :: struct {
-    models: [..]Model_Asset;
+    models: [..] Model_Asset;
 }
 
 Asset_State :: enum u8 {
@@ -29,7 +29,7 @@ init_assets :: (catalog: *Asset_Catalog) {
 destroy_assets :: (catalog: *Asset_Catalog) {
     for *asset, index: catalog.models {
         if index == 0 continue;
-        
+
         free(asset.path);
         if asset.state == .LOADED {
             UnloadModel(asset.model);
@@ -45,7 +45,7 @@ scan_assets :: (catalog: *Asset_Catalog) -> bool {
 visit_model_file :: (info: *File_Visit_Info, catalog: *Asset_Catalog) {
     if !ends_with_nocase(info.short_name, ".glb") return;
 
-    offset := MODELS_ROOT.count+1;
+    offset := MODELS_ROOT.count + 1;
     path := slice(info.full_name, offset, info.full_name.count - offset);
     register_model(catalog, path);
 }
@@ -81,7 +81,7 @@ get_model :: (ctx: *Render_Context, id: Model_ID) -> *Model {
     model_asset := *assets.models[index];
     if model_asset.state == .LOADED return *model_asset.model;
     if model_asset.state == .FAILED return null;
-    
+
     path := temp_c_string(tprint("%/%", MODELS_ROOT, model_asset.path));
     model := LoadModel(path);
     if !IsModelValid(model) {
@@ -90,25 +90,33 @@ get_model :: (ctx: *Render_Context, id: Model_ID) -> *Model {
         model_asset.state = .FAILED;
         return null;
     }
-    
+
     shader := ctx.resources.lighting.shader;
     for i: 0..model.materialCount - 1 {
         model.materials[i].shader = shader;
     }
-    
+
     model_asset.model = model;
     model_asset.state = .LOADED;
-    
+
     return *model_asset.model;
 }
 
 #scope_file
 
+#run {
+    catalog: Asset_Catalog;
+    init_assets(*catalog);
+    test_register_models(*catalog);
+}
+
 test_register_models :: (catalog: *Asset_Catalog) {
     a := register_model(catalog, "trees/birch.glb");
     b := register_model(catalog, "trees/spruce.glb");
     c := register_model(catalog, "trees/birch.glb");
-    
+
+    print("a=%, c=%\n", a, c);
+
     assert(a == c);
     assert(a != b);
     assert(catalog.models.count == 3);

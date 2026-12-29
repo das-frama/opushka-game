@@ -32,11 +32,11 @@ operator != :: (a: Vector2i, b: Vector2i) -> bool {
 }
 
 operator - :: (a: Vector2i) -> Vector2i {
-    return .{-a.x, -a.y};
+    return .{ -a.x, -a.y };
 }
 
 round :: (x: float64) -> float64 {
-    if x >= 0  return floor(x + 0.5);
+    if x >= 0 return floor(x + 0.5);
     return ceil(x - 0.5);
 }
 

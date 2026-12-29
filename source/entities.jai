@@ -1,4 +1,4 @@
-INVALID_ENTITY_ID :: Entity_ID.{0, 0};
+INVALID_ENTITY_ID :: Entity_ID.{ 0, 0 };
 
 INTERACTION_RADIUS :: 1.5;
 
@@ -6,11 +6,11 @@ Entity_Kind :: enum u8 {
     NONE;
 
     CHARACTER;
-    
+
     TREE;
     ROCK;
     HOUSE;
-    
+
     SWITCH;
     LAMP;
 }
@@ -21,21 +21,21 @@ Entity :: struct {
     flags: Entity_Flags;
     name: string;
     model_id: Model_ID;
-    
+
     position: Vector2;
     previous_position: Vector2;
     elevation: float;
-    
+
     // Движение
     speed: float;
     direction: Vector2;
-    
+
     // Состояние
     enabled: bool;
     npc_state: NPC_State = .IDLE;
-    actions: [..]NPC_Action;
+    actions: [..] NPC_Action;
     next_action: int;
-    
+
     // Связи
     target: Entity_ID;
 }
@@ -52,22 +52,22 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
     if kind == {
         case .CHARACTER;
             return centered_rect(p, 0.5, 0.5);
-            
-        case .TREE; 
+
+        case .TREE;
             return centered_rect(p, 0.4, 0.4);
-            
-        case .ROCK; 
+
+        case .ROCK;
             return centered_rect(p, 0.4, 0.4);
-            
-        case .LAMP; 
+
+        case .LAMP;
             return centered_rect(p, 0.6, 0.6);
-            
-        case .SWITCH; 
+
+        case .SWITCH;
             return centered_rect(p, 0.3, 0.3);
-            
+
         case .HOUSE;
             return centered_rect(p, 5.0, 8.0);
-            
+
     }
 
     return .{};
@@ -76,11 +76,11 @@ entity_bounds :: (kind: Entity_Kind, p: Vector2) -> Rectangle {
 find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, exclude: Entity_ID, radius := INTERACTION_RADIUS) -> *Entity {
     nearest: *Entity;
     nearest_distance_sq := radius * radius;
-    
+
     for *world.storage.entities {
         if it.id == exclude continue;
         if (it.flags & flags) != flags continue;
-        
+
         delta := it.position - position;
         distance_sq := delta.x * delta.x + delta.y * delta.y;
 
@@ -96,11 +96,11 @@ find_nearest_entity :: (world: *World, position: Vector2, flags: Entity_Flags, e
 interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
     if actor.id == target.id return false;
     if (target.flags & .INTERACTABLE) == 0 return false;
-    
+
     delta := actor.position - target.position;
-    distance := delta.x*delta.x + delta.y*delta.y;
+    distance := delta.x * delta.x + delta.y * delta.y;
     if distance > INTERACTION_RADIUS * INTERACTION_RADIUS return false;
-    
+
     if target.kind == .SWITCH {
         target.enabled = !target.enabled;
 
@@ -115,11 +115,11 @@ interact :: (world: *World, actor: *Entity, target: *Entity) -> bool {
 }
 
 make_character :: (position: Vector2, name: string, is_player := false) -> Entity {
-    flags: Entity_Flags  = .COLLIDABLE | .MOVABLE | .INSPECTABLE;
+    flags: Entity_Flags = .COLLIDABLE | .MOVABLE | .INSPECTABLE;
     if !is_player {
         flags |= .PERSISTENT;
     }
-    
+
     return .{
         kind = .CHARACTER,
         position = position,
@@ -173,17 +173,17 @@ make_tree :: (position: Vector2, model_id: Model_ID) -> Entity {
 move_entity :: (world: *World, entity: *Entity, dt: float) {
     delta := entity.direction * entity.speed * dt;
     if delta.x == 0 && delta.y == 0 return;
-    
+
     next := entity.position;
     next.x += delta.x;
-    
+
     if can_move_to(world, entity, next) {
         entity.position.x = next.x;
     }
-    
+
     next = entity.position;
     next.y += delta.y;
-    
+
     if can_move_to(world, entity, next) {
         entity.position.y = next.y;
     }

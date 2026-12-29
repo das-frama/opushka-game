@@ -16,7 +16,7 @@ sun_direction :: (sun: *Sun) -> Vector3 {
 
 init_lighting :: (lighting: *Lighting_Shader, fragment_path: string) {
     assert(FileExists(temp_c_string(fragment_path)));
-    
+
     lighting.shader = LoadShader(
         "shaders/lighting.vs",
         temp_c_string(fragment_path),
@@ -36,7 +36,7 @@ destroy_lighting :: (lighting: *Lighting_Shader) {
 update_lighting :: (lighting: *Lighting_Shader, sun: *Sun) {
     shader := lighting.shader;
     direction := sun_direction(sun);
-    
+
     SetShaderValue(shader, lighting.loc_sun_direction, *direction, .SHADER_UNIFORM_VEC3);
     SetShaderValue(shader, lighting.loc_ambient, *sun.ambient, .SHADER_UNIFORM_FLOAT);
     SetShaderValue(shader, lighting.loc_diffuse, *sun.diffuse, .SHADER_UNIFORM_FLOAT);

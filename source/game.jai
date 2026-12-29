@@ -14,11 +14,12 @@ Game :: struct {
     input: Player_Input;
 
     assets: Asset_Catalog;
+    prefabs: Prefab_Catalog;
     resources: Render_Resources;
 
     player_id: Entity_ID;
     hovered_entity: Entity_ID;
-    
+
     debug_draw: bool = true;
 
     mode: Game_Mode;
@@ -42,7 +43,7 @@ init_game :: (game: *Game) {
 
     init_world(*game.world);
     build_village(*game.world, *game.assets);
-    
+
     spawn_player(game);
     update_camera(game);
 
@@ -51,9 +52,9 @@ init_game :: (game: *Game) {
 
 destroy_game :: (game: *Game) {
     destroy_editor(*game.editor);
-    
+
     destroy_assets(game.resources.assets);
-    
+
     array_free(game.inspector.history);
     destroy_world(*game.world);
 }
@@ -64,9 +65,9 @@ get_player :: (game: *Game) -> *Entity {
 
 spawn_player :: (game: *Game) {
     game.player_id = spawn_entity(
-        *game.world.storage, 
-        make_character(.{30, 30}, "Player", true),
-    );   
+        *game.world.storage,
+        make_character(.{ 30, 30 }, "Player", true),
+    );
 
 }
 
@@ -76,7 +77,7 @@ open_level :: (game: *Game, path: string) -> bool {
     spawn_player(game);
     game.input = .{};
     inspector_close(*game.inspector);
-    game.hovered_entity = INVALID_ENTITY_ID; 
+    game.hovered_entity = INVALID_ENTITY_ID;
     game.editor.selected_entity = INVALID_ENTITY_ID;
     update_camera(game);
 
@@ -86,11 +87,11 @@ open_level :: (game: *Game, path: string) -> bool {
 update_game :: (game: *Game, dt: float) {
     if IsKeyPressed(.KEY_F2) {
         if game.mode == .PLAY enter_editor(game);
-        else                  leave_editor(game);
+        else leave_editor(game);
     }
-    
+
     handle_camera_input(*game.camera);
-    
+
     if #complete game.mode == {
         case .PLAY;
             handle_input(game);
@@ -102,11 +103,11 @@ update_game :: (game: *Game, dt: float) {
                 game.tick_count += 1;
             }
             game.alpha = xx (game.accumulator / FIXED_DT);
-            
+
         case .EDITOR;
             update_editor(game, dt);
     }
-    
+
     update_camera(game);
 
     if game.mode == .EDITOR {
@@ -140,21 +141,21 @@ fixed_update :: (game: *Game, dt: float) {
 
 handle_input :: (game: *Game) {
     input := *game.input;
-    
+
     input.movement = .{};
     if IsKeyPressed(.KEY_TAB) {
         toggle_inspector(game);
         input.interact_pressed = false;
         return;
-    } 
-    
+    }
+
     if game.inspector.opened {
         handle_inspector_input(*game.inspector);
         return;
     }
 
     input.movement = movement_direction(game.camera.yaw);
-    
+
     if IsKeyPressed(.KEY_E) {
         input.interact_pressed = true;
     }
@@ -162,34 +163,34 @@ handle_input :: (game: *Game) {
 
 movement_direction :: (yaw: float) -> Vector2 {
     forward := Vector2.{ -sin(yaw), -cos(yaw) };
-    right   := Vector2.{ cos(yaw), -sin(yaw) };
+    right := Vector2.{ cos(yaw), -sin(yaw) };
 
     direction: Vector2;
     if IsKeyDown(.KEY_W) direction += forward;
     if IsKeyDown(.KEY_S) direction -= forward;
     if IsKeyDown(.KEY_A) direction -= right;
     if IsKeyDown(.KEY_D) direction += right;
-    
+
     if direction.x != 0 || direction.y != 0 {
         direction = normalize(direction);
-    } 
+    }
 
     return direction;
 }
 
 update_interaction :: (game: *Game) {
     defer game.input.interact_pressed = false;
-    
+
     game.hovered_entity = INVALID_ENTITY_ID;
-    
+
     if game.inspector.opened return;
-    
+
     world := *game.world;
     player := get_player(game);
-    
+
     interactable := find_nearest_entity(world, player.position, .INTERACTABLE, player.id);
     if !interactable return;
-    
+
     game.hovered_entity = interactable.id;
 
     if game.input.interact_pressed {

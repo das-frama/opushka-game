@@ -19,23 +19,23 @@
 #load "editor.jai";
 #load "editor_ui.jai";
 #load "serialization.jai";
+#load "prefab.jai";
 
 VIRTUAL_HEIGHT :: 1200;
-ASPECT_RATIO   :: 16.0 / 10.0;
-WINDOW_SCALE   :: 1;
+ASPECT_RATIO :: 16.0 / 10.0;
+WINDOW_SCALE :: 1;
 
 VIRTUAL_WIDTH :: cast(s32) (VIRTUAL_HEIGHT * ASPECT_RATIO);
-
-WINDOW_WIDTH  :: VIRTUAL_WIDTH * WINDOW_SCALE;
+WINDOW_WIDTH :: VIRTUAL_WIDTH * WINDOW_SCALE;
 WINDOW_HEIGHT :: VIRTUAL_HEIGHT * WINDOW_SCALE;
 
 main :: () {
     game: Game;
-    
+
     SetConfigFlags(.FLAG_WINDOW_RESIZABLE);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Opushka");
     defer CloseWindow();
-    
+
     load_render_resources(*game.resources, *game.assets);
     defer unload_render_resources(*game.resources);
 
@@ -45,7 +45,7 @@ main :: () {
 
     init_game(*game);
     defer destroy_game(*game);
-    
+
     while !WindowShouldClose() {
         dt := GetFrameTime();
 
