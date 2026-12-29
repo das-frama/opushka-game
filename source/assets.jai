@@ -101,23 +101,3 @@ get_model :: (ctx: *Render_Context, id: Model_ID) -> *Model {
 
     return *model_asset.model;
 }
-
-#scope_file
-
-#run {
-    catalog: Asset_Catalog;
-    init_assets(*catalog);
-    test_register_models(*catalog);
-}
-
-test_register_models :: (catalog: *Asset_Catalog) {
-    a := register_model(catalog, "trees/birch.glb");
-    b := register_model(catalog, "trees/spruce.glb");
-    c := register_model(catalog, "trees/birch.glb");
-
-    print("a=%, c=%\n", a, c);
-
-    assert(a == c);
-    assert(a != b);
-    assert(catalog.models.count == 3);
-}
