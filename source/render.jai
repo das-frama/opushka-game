@@ -1,10 +1,3 @@
-GRASS_COLOR :: Color.{ 120, 140, 88, 255 };
-DIRT_COLOR :: Color.{ 181, 154, 112, 255 };
-WATER_COLOR :: Color.{ 80, 125, 137, 255 };
-SAND_COLOR :: Color.{ 204, 184, 139, 255 };
-BRIDGE_COLOR :: Color.{ 140, 140, 140, 255 };
-ROCK_COLOR :: Color.{ 180, 180, 180, 255 };
-
 Render_Context :: struct {
     camera: *Game_Camera;
     terrain: *Terrain;
@@ -24,14 +17,6 @@ Render_Resources :: struct {
     terrain_shader: Lighting_Shader;
 
     assets: *Asset_Catalog;
-}
-
-world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
-    return .{ p.x, height, p.y };
-}
-
-world_to_2d :: inline (p: Vector3) -> Vector2 {
-    return .{ p.x, p.z };
 }
 
 draw_game :: (game: *Game) {
@@ -96,14 +81,10 @@ draw_game :: (game: *Game) {
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     p := terrain_position(ctx.terrain, interpolated_position(entity, ctx.alpha));
 
-    if entity.kind == {
-        case .CHARACTER;
-            draw_character(ctx, p);
-        case .SWITCH; #through;
-        case .LAMP; #through;
-        case .HOUSE; #through;
-        case .TREE;
-            draw_entity_model(ctx, entity.model_id, p);
+    if entity.kind == .CHARACTER {
+        draw_character(ctx, p);
+    } else if entity.model_id != INVALID_MODEL_ID {
+        draw_entity_model(ctx, entity.model_id, p);
     }
 }
 
@@ -133,16 +114,6 @@ draw_character :: (ctx: *Render_Context, position: Vector3) {
     );
 
     rlPopMatrix();
-}
-
-draw_box :: (position: Vector3, width: float, depth: float, height: float, color: Color, base_y := 0.0, highlighted := false) {
-    center := position + Vector3.{ 0, base_y + height * 0.5, 0 };
-
-    DrawCube(center, width, height, depth, color);
-    outline_color := Color.{ 40, 40, 40, 255 };
-    if highlighted outline_color = RAYWHITE;
-
-    DrawCubeWires(center, width, height, depth, outline_color);
 }
 
 draw_render_target :: (target: RenderTexture2D) {

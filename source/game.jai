@@ -41,8 +41,11 @@ init_game :: (game: *Game) {
     init_assets(*game.assets);
     scan_assets(*game.assets);
 
+    register_game_prefabs(*game.prefabs, *game.assets);
+    register_model_prefabs(*game.prefabs, *game.assets);
+
     init_world(*game.world);
-    build_village(*game.world, *game.assets);
+    build_village(*game.world, *game.prefabs);
 
     spawn_player(game);
     update_camera(game);
@@ -53,7 +56,8 @@ init_game :: (game: *Game) {
 destroy_game :: (game: *Game) {
     destroy_editor(*game.editor);
 
-    destroy_assets(game.resources.assets);
+    destroy_prefabs(*game.prefabs);
+    destroy_assets(*game.assets);
 
     array_free(game.inspector.history);
     destroy_world(*game.world);
@@ -68,11 +72,10 @@ spawn_player :: (game: *Game) {
         *game.world.storage,
         make_character(.{ 30, 30 }, "Player", true),
     );
-
 }
 
 open_level :: (game: *Game, path: string) -> bool {
-    if !load_level(*game.world, path) return false;
+    if !load_level(*game.world, path, *game.prefabs) return false;
 
     spawn_player(game);
     game.input = .{};
@@ -179,7 +182,8 @@ movement_direction :: (yaw: float) -> Vector2 {
 }
 
 update_interaction :: (game: *Game) {
-    defer game.input.interact_pressed = false;
+    if !game.input.interact_pressed return;
+    game.input.interact_pressed = false;
 
     game.hovered_entity = INVALID_ENTITY_ID;
 
@@ -188,12 +192,13 @@ update_interaction :: (game: *Game) {
     world := *game.world;
     player := get_player(game);
 
-    interactable := find_nearest_entity(world, player.position, .INTERACTABLE, player.id);
-    if !interactable return;
+    target := find_nearest_entity(
+        world, player.position, .INTERACTABLE, player.id,
+    );
 
-    game.hovered_entity = interactable.id;
+    // game.hovered_entity = interactable.id;
 
-    if game.input.interact_pressed {
-        interact(world, player, interactable);
+    if target {
+        interact(world, player, target);
     }
 }

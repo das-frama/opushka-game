@@ -35,17 +35,11 @@ spawn_entity :: (storage: *Entity_Storage, entity: Entity) -> Entity_ID {
     slot.dense_index = storage.entities.count;
     slot.generation += 1;
 
-    e := entity;
-    e.name = clone_string(entity.name);
-    actions: [..] NPC_Action;
-    array_copy(*actions, entity.actions);
-    e.actions = actions;
-
+    e := clone_entity(entity);
     e.previous_position = entity.position;
     e.id = .{ xx slot_index, slot.generation };
-    array_add(*storage.entities, e);
 
-    // validate_storage(storage);
+    array_add(*storage.entities, e);
 
     return e.id;
 }
@@ -104,14 +98,6 @@ destroy_all_entities :: (storage: *Entity_Storage) {
     storage.first_free = -1;
 }
 
-free_entity_resources :: (entity: *Entity) {
-    if entity.name.data != null {
-        free(entity.name.data);
-    }
-
-    array_free(entity.actions);
-}
-
 operator == :: (a: Entity_ID, b: Entity_ID) -> bool {
     return a.index == b.index && a.generation == b.generation;
 }
@@ -119,8 +105,6 @@ operator == :: (a: Entity_ID, b: Entity_ID) -> bool {
 operator != :: (a: Entity_ID, b: Entity_ID) -> bool {
     return a.index != b.index || a.generation != b.generation;
 }
-
-#scope_file
 
 validate_storage :: (storage: *Entity_Storage) {
     for entity, index: storage.entities {

@@ -106,9 +106,7 @@ draw_inspector :: (game: *Game) {
     ui_property(*ui, "Включён", tprint("%", entity.enabled));
 
     if ui_entity_reference(*ui, *game.world, "Цель", entity.target) {
-        if find_entity(*game.world.storage, entity.target) {
-            inspector_follow(inspector, entity.target);
-        }
+        inspector_follow(inspector, entity.target);
     }
 
     ui_space(*ui);

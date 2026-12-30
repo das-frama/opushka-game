@@ -7,12 +7,10 @@ TERRAIN_MAX_WIDTH :: 9999;
 TERRAIN_MAX_HEIGHT :: 9999;
 
 Saved_Entity :: struct {
-    kind: Entity_Kind;
-    flags: Entity_Flags;
-    model_id: Model_ID;
+    prefab_label_length: u32;
 
     position: Vector2;
-    speed: float;
+    elevation: float;
     enabled: bool;
 
     target_index: s32 = -1;
@@ -38,7 +36,7 @@ Level_File_Header :: struct {
 
 #assert size_of(Level_File_Header) == 24;
 
-save_level :: (world: *World, path: string) -> bool {
+save_level :: (world: *World, prefabs: *Prefab_Catalog, path: string) -> bool {
     buffer: [..] u8;
     defer array_free(buffer);
 
@@ -46,12 +44,12 @@ save_level :: (world: *World, path: string) -> bool {
 
     serialize_header(*buffer, world, xx entities_count);
     serialize_terrain(*buffer, *world.terrain);
-    serialize_entities(*buffer, *world.storage, indices);
+    if !serialize_entities(*buffer, *world.storage, indices, prefabs) return false;
 
     return write_entire_file(path, buffer.data, buffer.count);
 }
 
-load_level :: (world: *World, path: string) -> bool {
+load_level :: (world: *World, path: string, prefabs: *Prefab_Catalog) -> bool {
     buffer, success := read_entire_file(path);
     if !success return false;
     defer free(buffer);
@@ -89,7 +87,7 @@ load_level :: (world: *World, path: string) -> bool {
 
     if !read_bytes(*cursor, end, new_terrain.heights.data, heights_size) return false;
     if !read_bytes(*cursor, end, new_terrain.materials.data, materials_size) return false;
-    if !deserialize_entities(*new_storage, *cursor, end, header.entities_count) return false;
+    if !deserialize_entities(*new_storage, *cursor, end, header.entities_count, prefabs) return false;
 
     if cursor != end return false;
 
@@ -140,20 +138,6 @@ build_file_indices :: (storage: *Entity_Storage) -> ([] s32, s32) {
     return indices, next_index;
 }
 
-get_entire_size :: (storage: *Entity_Storage) -> int {
-    size := 0;
-
-    for entity: storage.entities {
-        if (entity.flags & .PERSISTENT) == 0 continue;
-
-        size += size_of(Saved_Entity);
-        size += entity.name.count;
-        size += entity.actions.count * size_of(Saved_Action);
-    }
-
-    return size;
-}
-
 serialize_header :: (buffer: *[..] u8, world: *World, entities_count: u32) {
     header := Level_File_Header.{
         magic = MAGIC_NUMBER,
@@ -176,16 +160,20 @@ serialize_terrain :: (buffer: *[..] u8, terrain: *Terrain) {
     write_bytes(buffer, terrain.materials.data, materials_size);
 }
 
-serialize_entities :: (buffer: *[..] u8, storage: *Entity_Storage, indices: [] s32) {
+serialize_entities :: (buffer: *[..] u8, storage: *Entity_Storage, indices: [] s32, prefabs: *Prefab_Catalog) -> bool {
     for *entity, index: storage.entities {
         if indices[index] == -1 continue;
 
+        prefab_index := cast(int) entity.prefab_id;
+        if prefab_index < 0 || prefab_index >= prefabs.prefabs.count return false;
+
+        prefab := *prefabs.prefabs[prefab_index];
+
         saved := Saved_Entity.{
-            model_id = entity.model_id,
-            kind = entity.kind,
-            flags = entity.flags,
+            prefab_label_length = xx prefab.label.count,
+
             position = entity.position,
-            speed = entity.speed,
+            elevation = entity.elevation,
             enabled = entity.enabled,
 
             target_index = get_file_index(storage, indices, entity.target),
@@ -195,6 +183,7 @@ serialize_entities :: (buffer: *[..] u8, storage: *Entity_Storage, indices: [] s
         };
 
         write_bytes(buffer, *saved, size_of(Saved_Entity));
+        write_bytes(buffer, prefab.label.data, prefab.label.count);
         write_bytes(buffer, entity.name.data, entity.name.count);
 
         for action: entity.actions {
@@ -205,9 +194,11 @@ serialize_entities :: (buffer: *[..] u8, storage: *Entity_Storage, indices: [] s
             write_bytes(buffer, *saved_action, size_of(Saved_Action));
         }
     }
+
+    return true;
 }
 
-deserialize_entities :: (storage: *Entity_Storage, cursor: **u8, end: *u8, count: u32) -> bool {
+deserialize_entities :: (storage: *Entity_Storage, cursor: **u8, end: *u8, count: u32, prefabs: *Prefab_Catalog) -> bool {
     loaded_ids := NewArray(count, Entity_ID,, allocator = temp);
 
     for *loaded_ids {
@@ -220,35 +211,39 @@ deserialize_entities :: (storage: *Entity_Storage, cursor: **u8, end: *u8, count
 
         saved: Saved_Entity;
         if !read_bytes(cursor, end, *saved, size_of(Saved_Entity)) return false;
-        entity.model_id = saved.model_id;
-        entity.kind = saved.kind;
-        entity.flags = saved.flags;
+
+        label, ok := read_string_view(cursor, end, saved.prefab_label_length);
+        if !ok return false;
+
+        prefab := find_prefab(prefabs, label);
+        if prefab == null return false;
+        apply_prefab(entity, prefab);
+
         entity.position = saved.position;
         entity.previous_position = saved.position;
-        entity.speed = saved.speed;
+        entity.elevation = saved.elevation;
         entity.enabled = saved.enabled;
+
         if saved.target_index >= 0 && saved.target_index < loaded_ids.count {
             entity.target = loaded_ids[saved.target_index];
         }
 
-        if saved.name_length > 0 {
-            entity.name.count = saved.name_length;
-            entity.name.data = xx alloc(entity.name.count);
-            if !read_bytes(cursor, end, entity.name.data, entity.name.count) return false;
-        }
+        name, name_ok := read_string_view(cursor, end, saved.name_length);
+        if !name_ok return false;
+        entity.name = copy_string(name);
 
-        if saved.actions_count > 0 {
-            for i: 0..saved.actions_count - 1 {
-                action: Saved_Action;
+        if saved.actions_count < 0 return false;
+        
+        for i: 0..saved.actions_count - 1 {
+            action: Saved_Action;
 
-                if !read_bytes(cursor, end, *action, size_of(Saved_Action)) return false;
+            if !read_bytes(cursor, end, *action, size_of(Saved_Action)) return false;
 
-                array_add(*entity.actions, .{
-                    state = action.state,
-                    target = ifx action.target_index >= 0 && action.target_index < loaded_ids.count
-                        then loaded_ids[action.target_index] else .{},
-                });
-            }
+            array_add(*entity.actions, .{
+                state = action.state,
+                target = ifx action.target_index >= 0 && action.target_index < loaded_ids.count
+                    then loaded_ids[action.target_index] else .{},
+            });
         }
     }
 
@@ -275,6 +270,18 @@ read_bytes :: (cursor: **u8, end: *u8, dest: *void, size: int) -> bool {
     cursor.* += size;
 
     return true;
+}
+
+read_string_view :: (cursor: **u8, end: *u8, length: int) -> string, bool {
+    if length < 0 || length > end - cursor.* return .{}, false;
+
+    result := string.{
+        data = cursor.*,
+        count = length,
+    };
+    cursor.* += length;
+
+    return result, true;
 }
 
 get_file_index :: (storage: *Entity_Storage, indices: [] s32, id: Entity_ID) -> s32 {

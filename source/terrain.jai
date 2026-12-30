@@ -134,20 +134,6 @@ terrain_position :: (t: *Terrain, p: Vector2) -> Vector3 {
     return .{ p.x, terrain_height_at(t, p), p.y };
 }
 
-add_hill :: (t: *Terrain, center: Vector2, height: float, sigma: float) {
-    for z: 0..t.height {
-        for x: 0..t.width {
-            dx := cast(float) x * t.cell_size - center.x;
-            dz := cast(float) z * t.cell_size - center.y;
-
-            distance_sq := dx * dx + dz * dz;
-            influence := exp(-distance_sq / (2.0 * sigma * sigma));
-            index := vertex_index(t, x, z);
-            t.heights[index] += height * influence;
-        }
-    }
-}
-
 is_cell_walkable :: (t: *Terrain, x: int, z: int) -> bool {
     if !cell_in_bounds(t, x, z) return false;
 
@@ -188,7 +174,6 @@ build_terrain_mesh :: (terrain: *Terrain) {
 
     mesh.vertices = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
     mesh.normals = xx MemAlloc(xx (mesh.vertexCount * 3 * size_of(float)));
-    mesh.colors = xx MemAlloc(xx (mesh.vertexCount * 4 * size_of(u8)));
     mesh.texcoords = xx MemAlloc(xx (mesh.vertexCount * 2 * size_of(float)));
 
     fill_terrain_mesh(terrain);
@@ -219,10 +204,9 @@ fill_terrain_mesh :: (terrain: *Terrain) {
     for z: 0..terrain.height - 1 {
         for x: 0..terrain.width - 1 {
             cell := terrain_cell(terrain, x, z);
-            color := WHITE;
 
-            write_triangle(mesh, index, cell.a, cell.d, cell.c, color);
-            write_triangle(mesh, index + 3, cell.a, cell.c, cell.b, color);
+            write_triangle(mesh, index, cell.a, cell.d, cell.c);
+            write_triangle(mesh, index + 3, cell.a, cell.c, cell.b);
 
             index += 6;
         }
@@ -231,24 +215,15 @@ fill_terrain_mesh :: (terrain: *Terrain) {
     assert(index == mesh.vertexCount);
 }
 
-terrain_material_color :: (material: Terrain_Material) -> Color {
-    if #complete material == {
-        case .GRASS; return WHITE;
-        case .DIRT; return WHITE;
-        case .SAND; return WHITE;
-        case .ROCK; return WHITE;
-    }
-}
-
-write_triangle :: (mesh: *Mesh, index: int, a: Vector3, b: Vector3, c: Vector3, color: Color) {
+write_triangle :: (mesh: *Mesh, index: int, a: Vector3, b: Vector3, c: Vector3) {
     normal := triangle_normal(a, b, c);
 
-    write_vertex(mesh, index, a, normal, color);
-    write_vertex(mesh, index + 1, b, normal, color);
-    write_vertex(mesh, index + 2, c, normal, color);
+    write_vertex(mesh, index, a, normal);
+    write_vertex(mesh, index + 1, b, normal);
+    write_vertex(mesh, index + 2, c, normal);
 }
 
-write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, color: Color) {
+write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3) {
     mesh.vertices[index * 3 + 0] = position.x;
     mesh.vertices[index * 3 + 1] = position.y;
     mesh.vertices[index * 3 + 2] = position.z;
@@ -256,11 +231,6 @@ write_vertex :: (mesh: *Mesh, index: int, position: Vector3, normal: Vector3, co
     mesh.normals[index * 3 + 0] = normal.x;
     mesh.normals[index * 3 + 1] = normal.y;
     mesh.normals[index * 3 + 2] = normal.z;
-
-    mesh.colors[index * 4 + 0] = color.r;
-    mesh.colors[index * 4 + 1] = color.g;
-    mesh.colors[index * 4 + 2] = color.b;
-    mesh.colors[index * 4 + 3] = color.a;
 
     u := position.x / 8.0;
     v := position.z / 8.0;

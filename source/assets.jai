@@ -63,7 +63,7 @@ register_model :: (catalog: *Asset_Catalog, path: string) -> Model_ID {
     if model_id != INVALID_MODEL_ID return model_id;
 
     model_asset := Model_Asset.{
-        path = clone_string(path),
+        path = copy_string(path),
     };
     model_id = xx catalog.models.count;
     array_add(*catalog.models, model_asset);

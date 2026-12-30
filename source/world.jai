@@ -32,29 +32,30 @@ update_world :: (world: *World, dt: float) {
     }
 }
 
-build_village :: (world: *World, assets: *Asset_Catalog) {
-    storage := *world.storage;
+build_village :: (world: *World, prefabs: *Prefab_Catalog) {
+    birch := find_prefab(prefabs, "birch_01");
+    birch2 := find_prefab(prefabs, "birch_02");
+    spruce := find_prefab(prefabs, "spruce_01");
+    house := find_prefab(prefabs, "house_01");
+    lamp := find_prefab(prefabs, "lamp_01");
+    switch := find_prefab(prefabs, "switch_01");
 
-    birch_01 := find_model_id(assets, "birch_01.glb");
-    birch_02 := find_model_id(assets, "birch_02.glb");
-    spruce_01 := find_model_id(assets, "spruce_01.glb");
-    house_01 := find_model_id(assets, "house_01.glb");
-    lamp_01 := find_model_id(assets, "lamp_01.glb");
-    switch_01 := find_model_id(assets, "switch_01.glb");
+    spawn_prefab(world, birch, .{20, 20});
+    spawn_prefab(world, birch2, .{25, 20});
+    spawn_prefab(world, spruce, .{30, 20});
+    
+    spawn_prefab(world, house, .{40, 30});
+    spawn_prefab(world, house, .{50, 30});
 
-    spawn_entity(storage, make_tree(.{ 20, 20 }, birch_01));
-    spawn_entity(storage, make_tree(.{ 25, 20 }, birch_02));
-    spawn_entity(storage, make_tree(.{ 30, 20 }, spruce_01));
+    lamp_id := spawn_prefab(world, lamp, .{50, 40});
+    switch_id := spawn_prefab(world, switch, .{55, 40});
 
-    spawn_entity(storage, make_house(.{ 40, 30 }, house_01));
-    spawn_entity(storage, make_house(.{ 50, 30 }, house_01));
-
-    lamp_id := spawn_entity(storage, make_lamp(.{ 50, 40 }, lamp_01));
-    spawn_entity(storage, make_switch(.{ 55, 40 }, lamp_id, switch_01));
+    switch_entity := find_entity(*world.storage, switch_id);
+    switch_entity.target = lamp_id;
 }
 
 can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
-    bounds := entity_bounds(entity.kind, position);
+    bounds := entity_bounds(entity, position);
 
     if !is_terrain_walkable(*world.terrain, bounds) return false;
 
@@ -62,7 +63,7 @@ can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
         if it.id == entity.id continue;
         if (it.flags & .COLLIDABLE) == 0 continue;
 
-        other := entity_bounds(it.kind, it.position);
+        other := entity_bounds(it, it.position);
         if CheckCollisionRecs(bounds, other) return false;
     }
 

@@ -126,7 +126,7 @@ update_editor :: (game: *Game, dt: float) {
 
 
     if IsKeyPressed(.KEY_F5) {
-        success := save_level(*game.world, SAVE_PATH);
+        success := save_level(*game.world, *game.prefabs, SAVE_PATH);
         print("Saved: %\n", success);
     }
 
@@ -219,7 +219,7 @@ apply_editor_tool :: (game: *Game, dt: float) {
             if mode == .FLATTEN && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
                 editor.flatten_height = editor.hit_position.y;
             }
-            sculpt_terrain(editor, terrain, dt);
+            sculpt_terrain(editor, terrain, mode, dt);
     }
 }
 
@@ -250,7 +250,7 @@ inside_brush :: inline (dx: int, dy: int, radius: int) -> bool {
     return dx * dx + dy * dy <= radius * radius;
 }
 
-sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
+sculpt_terrain :: (editor: *Editor, terrain: *Terrain, mode: Sculpt_Mode, dt: float) {
     center := editor.hit_position;
     strength := editor.brush_strength;
 
@@ -269,7 +269,6 @@ sculpt_terrain :: (editor: *Editor, terrain: *Terrain, dt: float) {
 
     changed := false;
 
-    mode := get_sculpt_mode();
     for z: min_z..max_z {
         for x: min_x..max_x {
             p := terrain_vertex(terrain, x, z);
