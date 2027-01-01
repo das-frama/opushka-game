@@ -122,3 +122,10 @@ apply_prefab :: (entity: *Entity, prefab: *Prefab) {
     entity.collision_offset = p.collision_offset;
     entity.speed = p.speed;
 }
+
+get_prefab :: (catalog: *Prefab_Catalog, id: Prefab_ID) -> *Prefab {
+    index := cast(int) id;
+    if index < 0 || index >= catalog.prefabs.count return null;
+
+    return *catalog.prefabs[index];
+}

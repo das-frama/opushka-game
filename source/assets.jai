@@ -9,6 +9,7 @@ MODELS_ROOT :: "assets/models";
 Model_Asset :: struct {
     path: string;
     model: Model;
+    bounds: BoundingBox;
     state: Asset_State = .UNLOADED;
 }
 
@@ -97,6 +98,7 @@ get_model :: (ctx: *Render_Context, id: Model_ID) -> *Model {
     }
 
     model_asset.model = model;
+    model_asset.bounds = GetModelBoundingBox(model);
     model_asset.state = .LOADED;
 
     return *model_asset.model;

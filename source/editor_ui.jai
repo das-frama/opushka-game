@@ -19,7 +19,7 @@ destroy_editor_ui :: (editor: *Editor) {
     UnloadFont(editor.font);
 }
 
-draw_editor_ui :: (editor: *Editor, sun: *Sun) {
+draw_editor_ui :: (editor: *Editor, sun: *Sun, prefabs: *Prefab_Catalog) {
     ui := begin_editor_panel();
 
     draw_tool_selector(editor, *ui);
@@ -34,7 +34,7 @@ draw_editor_ui :: (editor: *Editor, sun: *Sun) {
         case .PAINT;
             draw_paint_controls(editor, *ui);
         case .PLACE;
-            draw_placement_controls(editor, *ui);
+            draw_placement_controls(editor, *ui, prefabs);
         case .VEGETATION;
             draw_vegetation_controls(editor, *ui);
     }
@@ -110,8 +110,16 @@ draw_materials_controls :: (editor: *Editor, ui: *UI_Layout) {
     }
 }
 
-draw_placement_controls :: (editor: *Editor, ui: *UI_Layout) {
-    // todo
+draw_placement_controls :: (editor: *Editor, ui: *UI_Layout, prefabs: *Prefab_Catalog) {
+    GuiLabel(ui_row(ui), "Объекты");
+
+    for *prefabs.prefabs {
+        active := editor.selected_prefab == it.prototype.prefab_id;
+        GuiToggle(ui_row(ui), it.label.data, *active);
+        if active {
+            editor.selected_prefab = it.prototype.prefab_id;
+        }
+    }
 }
 
 draw_vegetation_controls :: (editor: *Editor, ui: *UI_Layout) {

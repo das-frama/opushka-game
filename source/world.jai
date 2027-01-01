@@ -40,15 +40,15 @@ build_village :: (world: *World, prefabs: *Prefab_Catalog) {
     lamp := find_prefab(prefabs, "lamp_01");
     switch := find_prefab(prefabs, "switch_01");
 
-    spawn_prefab(world, birch, .{20, 20});
-    spawn_prefab(world, birch2, .{25, 20});
-    spawn_prefab(world, spruce, .{30, 20});
-    
-    spawn_prefab(world, house, .{40, 30});
-    spawn_prefab(world, house, .{50, 30});
+    spawn_prefab(world, birch, .{ 20, 20 });
+    spawn_prefab(world, birch2, .{ 25, 20 });
+    spawn_prefab(world, spruce, .{ 30, 20 });
 
-    lamp_id := spawn_prefab(world, lamp, .{50, 40});
-    switch_id := spawn_prefab(world, switch, .{55, 40});
+    spawn_prefab(world, house, .{ 40, 30 });
+    spawn_prefab(world, house, .{ 50, 30 });
+
+    lamp_id := spawn_prefab(world, lamp, .{ 50, 40 });
+    switch_id := spawn_prefab(world, switch, .{ 55, 40 });
 
     switch_entity := find_entity(*world.storage, switch_id);
     switch_entity.target = lamp_id;
@@ -59,8 +59,12 @@ can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
 
     if !is_terrain_walkable(*world.terrain, bounds) return false;
 
+    return is_area_free(world, bounds, entity.id);
+}
+
+is_area_free :: (world: *World, bounds: Rectangle, ignore: Entity_ID = INVALID_ENTITY_ID) -> bool {
     for *world.storage.entities {
-        if it.id == entity.id continue;
+        if it.id == ignore continue;
         if (it.flags & .COLLIDABLE) == 0 continue;
 
         other := entity_bounds(it, it.position);
@@ -68,4 +72,8 @@ can_move_to :: (world: *World, entity: *Entity, position: Vector2) -> bool {
     }
 
     return true;
+}
+
+entity_world_position :: inline (terrain: *Terrain, entity: *Entity, alpha: float) -> Vector3 {
+    return terrain_position(terrain, interpolated_position(entity, alpha));
 }

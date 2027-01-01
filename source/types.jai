@@ -47,3 +47,11 @@ triangle_normal :: inline (a: Vector3, b: Vector3, c: Vector3) -> Vector3 {
 centered_rect :: inline (p: Vector2, width: float, depth: float) -> Rectangle {
     return .{ p.x - width * 0.5, p.y - depth * 0.5, width, depth };
 }
+
+world_to_3d :: inline (p: Vector2, height := 0.0) -> Vector3 {
+    return .{ p.x, height, p.y };
+}
+
+world_to_2d :: inline (p: Vector3) -> Vector2 {
+    return .{ p.x, p.z };
+}

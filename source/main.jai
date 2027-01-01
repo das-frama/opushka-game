@@ -3,7 +3,7 @@
 main :: () {
     game: Game;
 
-    SetConfigFlags(.FLAG_WINDOW_RESIZABLE);
+    SetConfigFlags(.FLAG_WINDOW_RESIZABLE | .FLAG_MSAA_4X_HINT);
     InitWindow(WINDOW_WIDTH, WINDOW_HEIGHT, "Opushka");
     defer CloseWindow();
 

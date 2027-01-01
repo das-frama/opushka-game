@@ -14,11 +14,13 @@ Editor :: struct {
     brush_tiles: [..] Vector2i;
     flatten_height: float;
 
-    selected_kind: Entity_Kind;
+    selected_prefab: Prefab_ID = INVALID_PREFAB_ID;
     selected_entity: Entity_ID;
+    hovered_entity: Entity_ID;
     hit_position: Vector3;
 
     ui_captured_mouse: bool;
+    placement_valid: bool;
 
     font: Font;
     terrain_materials: [#run enum_names(Terrain_Material).count] Texture2D;
@@ -41,7 +43,7 @@ Sculpt_Mode :: enum {
     FLATTEN;
 }
 
-init_editor :: (editor: *Editor) {
+init_editor :: (editor: *Editor, prefabs: *Prefab_Catalog) {
     assert(!editor.initialized);
 
     init_editor_ui(editor);
@@ -124,7 +126,6 @@ update_editor :: (game: *Game, dt: float) {
 
     editor.brush_radius = clamp(editor.brush_radius, 0, 10);
 
-
     if IsKeyPressed(.KEY_F5) {
         success := save_level(*game.world, *game.prefabs, SAVE_PATH);
         print("Saved: %\n", success);
@@ -142,6 +143,7 @@ update_editor_hover :: (game: *Game) {
     terrain := *game.world.terrain;
 
     editor.has_hovered_tile = false;
+    editor.hovered_entity = INVALID_ENTITY_ID;
 
     if editor.ui_captured_mouse return;
 
@@ -150,14 +152,8 @@ update_editor_hover :: (game: *Game) {
         return;
     }
 
-    viewport := get_viewport();
-
-    if viewport.width <= 0 || viewport.height <= 0 return;
-    if !CheckCollisionPointRec(mouse, viewport) return;
-
-    virtual_mouse := screen_to_virtual(mouse);
-
-    ray := GetScreenToWorldRayEx(virtual_mouse, game.camera.base, VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
+    if GetScreenWidth() <= 0 || GetScreenHeight() <= 0 return;
+    ray := GetScreenToWorldRay(mouse, game.camera.base);
 
     nearest := FLOAT32_INFINITY;
 
@@ -183,14 +179,45 @@ update_editor_hover :: (game: *Game) {
             }
         }
     }
+
+    if editor.tool == .SELECT {
+        editor.hovered_entity = pick_entity(game, ray, nearest);
+    }
 }
 
-draw_editor :: (editor: *Editor, terrain: *Terrain) {
+update_placement_valid :: (editor: *Editor, world: *World, prefabs: *Prefab_Catalog) {
+    editor.placement_valid = false;
+
+    if editor.selected_prefab == INVALID_PREFAB_ID return;
+
+    prefab := get_prefab(prefabs, editor.selected_prefab);
+    if !prefab return;
+
+    bounds := entity_bounds(*prefab.prototype, world_to_2d(editor.hit_position));
+    editor.placement_valid = is_area_free(world, bounds);
+}
+
+draw_editor :: (editor: *Editor, ctx: *Render_Context, prefabs: *Prefab_Catalog) {
     assert(editor.initialized);
 
-    for tile: editor.brush_tiles {
-        draw_tile_outline(terrain, tile.x, tile.y, RAYWHITE);
+    if !editor.has_hovered_tile return;
+
+    if editor.tool == {
+        case .PAINT; #through;
+        case .SCULPT;
+            for tile: editor.brush_tiles {
+                draw_tile_outline(*ctx.world.terrain, tile.x, tile.y, RAYWHITE);
+            }
+        case .PLACE;
+            draw_placement_preview(editor, ctx, prefabs);
     }
+}
+
+draw_editor_bounds :: (editor: *Editor, ctx: *Render_Context) {
+    if editor.hovered_entity != editor.selected_entity {
+        draw_entity_bounds(ctx, editor.hovered_entity, GREEN);
+    }
+    draw_entity_bounds(ctx, editor.selected_entity, ORANGE);
 }
 
 paint_terrain :: (editor: *Editor, terrain: *Terrain) {
@@ -209,17 +236,29 @@ apply_editor_tool :: (game: *Game, dt: float) {
 
     if !editor.has_hovered_tile return;
     if editor.ui_captured_mouse return;
-    if !IsMouseButtonDown(MOUSE_LEFT_BUTTON) return;
 
     if editor.tool == {
         case .PAINT;
-            paint_terrain(editor, terrain);
+            if IsMouseButtonDown(MOUSE_LEFT_BUTTON) {
+                paint_terrain(editor, terrain);
+            }
         case .SCULPT;
             mode := get_sculpt_mode();
             if mode == .FLATTEN && IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
                 editor.flatten_height = editor.hit_position.y;
             }
-            sculpt_terrain(editor, terrain, mode, dt);
+            if IsMouseButtonDown(MOUSE_LEFT_BUTTON) {
+                sculpt_terrain(editor, terrain, mode, dt);
+            }
+        case .SELECT;
+            if IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
+                editor.selected_entity = editor.hovered_entity;
+            }
+        case .PLACE;
+            if IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
+                place_entity(game);
+            }
+
     }
 }
 
@@ -324,4 +363,126 @@ get_sculpt_mode :: () -> Sculpt_Mode {
     if IsKeyDown(.KEY_LEFT_SHIFT) return .LOWER;
 
     return .RAISE;
+}
+
+place_entity :: (game: *Game) {
+    if !game.editor.placement_valid return;
+    if game.editor.selected_prefab == INVALID_PREFAB_ID return;
+
+    prefab := get_prefab(*game.prefabs, game.editor.selected_prefab);
+    if !prefab return;
+
+    hit := world_to_2d(game.editor.hit_position);
+    game.editor.selected_entity = spawn_prefab(*game.world, prefab, hit);
+}
+
+draw_placement_preview :: (editor: *Editor, ctx: *Render_Context, prefabs: *Prefab_Catalog) {
+    prefab := get_prefab(prefabs, editor.selected_prefab);
+    if !prefab return;
+
+    model_id := prefab.prototype.model_id;
+
+    color := Fade(WHITE, 0.5);
+    if !editor.placement_valid {
+        color = Fade(RED, 0.5);
+    }
+
+    draw_entity_model(ctx, model_id, editor.hit_position, color);
+}
+
+can_place_prefab :: (world: *World, prefab: *Prefab, position: Vector2) -> bool {
+    for *world.storage.entities {
+        if (it.flags & .COLLIDABLE) == 0 continue;
+
+        bounds := entity_bounds(it, position);
+        other := entity_bounds(it, it.position);
+        if CheckCollisionRecs(bounds, other) return false;
+    }
+
+    return true;
+}
+
+pick_entity :: (game: *Game, ray: Ray, max_distance: float) -> Entity_ID {
+    nearest := max_distance;
+    result := INVALID_ENTITY_ID;
+
+    for *game.world.storage.entities {
+        if it.model_id == INVALID_MODEL_ID continue;
+        if it.model_id < 0 || it.model_id >= xx game.assets.models.count continue;
+
+        asset := game.assets.models[it.model_id];
+
+        p := entity_world_position(*game.world.terrain, it, game.alpha);
+        box := world_bounding_box(asset.bounds, p);
+
+        ray_collision := GetRayCollisionBox(ray, box);
+        if ray_collision.hit && ray_collision.distance < nearest {
+            nearest = ray_collision.distance;
+            result = it.id;
+        }
+    }
+
+    return result;
+}
+
+world_bounding_box :: inline (bounds: BoundingBox, position: Vector3) -> BoundingBox {
+    return .{
+        max = bounds.max + position,
+        min = bounds.min + position,
+    };
+}
+
+#scope_file
+
+draw_entity_bounds :: (ctx: *Render_Context, id: Entity_ID, color: Color) {
+    entity := find_entity(*ctx.world.storage, id);
+    if !entity || entity.model_id == INVALID_MODEL_ID return;
+
+    models := ctx.resources.assets.models;
+    if xx entity.model_id >= models.count return;
+
+    asset := *models[entity.model_id];
+    if asset.state != .LOADED return;
+
+    p := entity_world_position(*ctx.world.terrain, entity, ctx.alpha);
+    box := world_bounding_box(asset.bounds, p);
+
+    draw_box_outline(box, 0.03, color);
+}
+
+draw_box_outline :: (box: BoundingBox, radius: float, color: Color) {
+    lo := box.min;
+    hi := box.max;
+
+    corners := Vector3.[
+        // Нижняя грань
+        .{ lo.x, lo.y, lo.z },
+        .{ hi.x, lo.y, lo.z },
+        .{ hi.x, lo.y, hi.z },
+        .{ lo.x, lo.y, hi.z },
+
+        // Верхняя грань
+        .{ lo.x, hi.y, lo.z },
+        .{ hi.x, hi.y, lo.z },
+        .{ hi.x, hi.y, hi.z },
+        .{ lo.x, hi.y, hi.z },
+    ];
+
+    edges := Vector2i.[
+        .{ 0, 1 }, .{ 1, 2 }, .{ 2, 3 }, .{ 3, 0 },
+        .{ 4, 5 }, .{ 5, 6 }, .{ 6, 7 }, .{ 7, 4 },
+        .{ 0, 4 }, .{ 1, 5 }, .{ 2, 6 }, .{ 3, 7 },
+    ];
+
+
+    for edges {
+        DrawCylinderEx(
+            corners[it.x],
+            corners[it.y],
+            radius,
+            radius,
+            6,
+            color,
+        );
+    }
 }

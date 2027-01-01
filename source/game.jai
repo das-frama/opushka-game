@@ -50,7 +50,7 @@ init_game :: (game: *Game) {
     spawn_player(game);
     update_camera(game);
 
-    init_editor(*game.editor);
+    init_editor(*game.editor, *game.prefabs);
 }
 
 destroy_game :: (game: *Game) {
@@ -115,6 +115,7 @@ update_game :: (game: *Game, dt: float) {
 
     if game.mode == .EDITOR {
         update_editor_hover(game);
+        update_placement_valid(*game.editor, *game.world, *game.prefabs);
         update_brush(*game.editor, *game.world.terrain);
         apply_editor_tool(game, dt);
     }

@@ -1,6 +1,6 @@
 Render_Context :: struct {
     camera: *Game_Camera;
-    terrain: *Terrain;
+    world: *World;
     resources: *Render_Resources;
 
     hovered_entity: Entity_ID;
@@ -10,7 +10,6 @@ Render_Context :: struct {
 }
 
 Render_Resources :: struct {
-    target: RenderTexture2D;
     font: Font;
 
     lighting: Lighting_Shader;
@@ -22,7 +21,7 @@ Render_Resources :: struct {
 draw_game :: (game: *Game) {
     ctx := Render_Context.{
         camera = *game.camera,
-        terrain = *game.world.terrain,
+        world = *game.world,
         resources = *game.resources,
 
         hovered_entity = game.hovered_entity,
@@ -34,52 +33,47 @@ draw_game :: (game: *Game) {
     update_lighting(*game.resources.lighting, *game.world.sun);
     update_lighting(*game.resources.terrain_shader, *game.world.sun);
 
-    BeginTextureMode(game.resources.target);
-    ClearBackground(.{ 180, 200, 220, 255 });
-
-    BeginMode3D(game.camera.base);
-    draw_terrain(*ctx);
-    DrawGrid(180, 1);
-
-    BeginShaderMode(ctx.resources.lighting.shader);
-    for *game.world.storage.entities {
-        draw_entity(*ctx, it);
-    }
-    EndShaderMode();
-
-    selected := find_entity(*game.world.storage, game.inspector.selected);
-    if selected {
-        target := find_entity(*game.world.storage, selected.target);
-        if target {
-            a := terrain_position(*game.world.terrain, selected.position);
-            b := terrain_position(*game.world.terrain, target.position);
-            DrawLine3D(a, b, SKYBLUE);
-        }
-    }
-
-    if game.mode == .EDITOR {
-        draw_editor(*game.editor, *game.world.terrain);
-    }
-    EndMode3D();
-    EndTextureMode();
-
     BeginDrawing();
-    ClearBackground(BLACK);
+        ClearBackground(.{ 180, 200, 220, 255 });
+    
+        BeginMode3D(game.camera.base);
+            draw_terrain(*ctx);
+            DrawGrid(180, 1);
+    
+            BeginShaderMode(ctx.resources.lighting.shader);
+                for *game.world.storage.entities {
+                    draw_entity(*ctx, it);
+                }
+            EndShaderMode();
+        
+            // selected := find_entity(*game.world.storage, game.inspector.selected);
+            // if selected {
+            //     target := find_entity(*game.world.storage, selected.target);
+            //     if target {
+            //         a := terrain_position(*game.world.terrain, selected.position);
+            //         b := terrain_position(*game.world.terrain, target.position);
+            //         DrawLine3D(a, b, SKYBLUE);
+            //     }
+            // }
+        
+            if game.mode == .EDITOR {
+                draw_editor(*game.editor, *ctx, *game.prefabs);
+                draw_editor_bounds(*game.editor, *ctx);
+            }
+        EndMode3D();
 
-    draw_render_target(game.resources.target);
-
-    if game.mode == .EDITOR {
-        draw_editor_ui(*game.editor, *game.world.sun);
-    } else {
-        draw_ui(game);
-    }
-
-    draw_frame_stats(game.tps, .{ WINDOW_WIDTH - 80, 10 });
+        if game.mode == .EDITOR {
+            draw_editor_ui(*game.editor, *game.world.sun, *game.prefabs);
+        } else {
+            draw_ui(game);
+        }
+    
+        draw_frame_stats(game.tps, .{ WINDOW_WIDTH - 80, 10 });
     EndDrawing();
 }
 
 draw_entity :: (ctx: *Render_Context, entity: *Entity) {
-    p := terrain_position(ctx.terrain, interpolated_position(entity, ctx.alpha));
+    p := entity_world_position(*ctx.world.terrain, entity, ctx.alpha);
 
     if entity.kind == .CHARACTER {
         draw_character(ctx, p);
@@ -88,11 +82,11 @@ draw_entity :: (ctx: *Render_Context, entity: *Entity) {
     }
 }
 
-draw_entity_model :: (ctx: *Render_Context, id: Model_ID, p: Vector3) {
+draw_entity_model :: (ctx: *Render_Context, id: Model_ID, p: Vector3, tint := WHITE) {
     model := get_model(ctx, id);
     if !model return;
 
-    DrawModel(model.*, p, 1.0, WHITE);
+    DrawModel(model.*, p, 1.0, tint);
 }
 
 draw_character :: (ctx: *Render_Context, position: Vector3) {
@@ -116,17 +110,6 @@ draw_character :: (ctx: *Render_Context, position: Vector3) {
     rlPopMatrix();
 }
 
-draw_render_target :: (target: RenderTexture2D) {
-    DrawTexturePro(
-        target.texture,
-        .{ 0, 0, xx VIRTUAL_WIDTH, xx -VIRTUAL_HEIGHT },
-        get_viewport(),
-        .{},
-        0,
-        WHITE,
-    );
-}
-
 draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
     cell := terrain_cell(t, x, z);
 
@@ -144,7 +127,7 @@ draw_tile_outline :: (t: *Terrain, x: int, z: int, color := WHITE) {
 }
 
 draw_terrain :: (ctx: *Render_Context) {
-    terrain := ctx.terrain;
+    terrain := *ctx.world.terrain;
 
     lighting := *ctx.resources.terrain_shader;
 
@@ -184,9 +167,6 @@ interpolated_position :: inline (entity: *Entity, alpha: float) -> Vector2 {
 }
 
 load_render_resources :: (resources: *Render_Resources, assets: *Asset_Catalog) {
-    resources.target = LoadRenderTexture(VIRTUAL_WIDTH, VIRTUAL_HEIGHT);
-    SetTextureFilter(resources.target.texture, RL_TEXTURE_FILTER_NEAREST);
-
     init_lighting(*resources.lighting, "shaders/lighting.fs");
     init_lighting(*resources.terrain_shader, "shaders/terrain.fs");
 
@@ -210,31 +190,4 @@ unload_render_resources :: (resources: *Render_Resources) {
     destroy_lighting(*resources.lighting);
     destroy_lighting(*resources.terrain_shader);
     UnloadFont(resources.font);
-    UnloadRenderTexture(resources.target);
-}
-
-get_viewport :: () -> Rectangle {
-    width: float = xx GetScreenWidth();
-    height: float = xx GetScreenHeight();
-
-    scale := min(width / VIRTUAL_WIDTH, height / VIRTUAL_HEIGHT);
-
-    dst_width := VIRTUAL_WIDTH * scale;
-    dst_height := VIRTUAL_HEIGHT * scale;
-
-    return .{
-        (width - dst_width) * 0.5,
-        (height - dst_height) * 0.5,
-        dst_width,
-        dst_height,
-    };
-}
-
-screen_to_virtual :: (position: Vector2) -> Vector2 {
-    viewport := get_viewport();
-
-    return .{
-        (position.x - viewport.x) * VIRTUAL_WIDTH / viewport.width,
-        (position.y - viewport.y) * VIRTUAL_HEIGHT / viewport.height,
-    };
 }
