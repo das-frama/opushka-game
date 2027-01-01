@@ -18,6 +18,8 @@ Editor :: struct {
     selected_entity: Entity_ID;
     hovered_entity: Entity_ID;
     hit_position: Vector3;
+    dragging: bool;
+    drag_offset: Vector2;
 
     ui_captured_mouse: bool;
     placement_valid: bool;
@@ -253,6 +255,33 @@ apply_editor_tool :: (game: *Game, dt: float) {
         case .SELECT;
             if IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
                 editor.selected_entity = editor.hovered_entity;
+                entity := find_entity(*game.world.storage, editor.selected_entity);
+                if !entity return;
+
+                editor.dragging = true;
+                editor.drag_offset = entity.position - world_to_2d(editor.hit_position);
+            }
+
+            if editor.dragging && editor.has_hovered_tile {
+                entity := find_entity(*game.world.storage, editor.selected_entity);
+                if !entity return;
+
+                p := world_to_2d(editor.hit_position) + editor.drag_offset;
+                entity.position = p;
+                entity.previous_position = p;
+            }
+
+            if IsMouseButtonReleased(MOUSE_LEFT_BUTTON) {
+                editor.dragging = false;
+            }
+
+            if IsKeyPressed(.KEY_BACKSPACE) && OS == .MACOS || IsKeyPressed(.KEY_DELETE) {
+                if editor.selected_entity != INVALID_ENTITY_ID {
+                    destroy_entity(*game.world.storage, editor.selected_entity);
+                    editor.dragging = false;
+                    editor.hovered_entity = INVALID_ENTITY_ID;
+                    editor.selected_entity = INVALID_ENTITY_ID;
+                }
             }
         case .PLACE;
             if IsMouseButtonPressed(MOUSE_LEFT_BUTTON) {
@@ -423,6 +452,17 @@ pick_entity :: (game: *Game, ray: Ray, max_distance: float) -> Entity_ID {
     }
 
     return result;
+}
+
+move_entity :: (editor: *Editor, storage: *Entity_Storage) {
+    if editor.selected_entity == INVALID_ENTITY_ID return;
+
+    entity := find_entity(storage, editor.selected_entity);
+    if !entity return;
+
+    editor.dragging = true;
+    editor.drag_offset = entity.position - world_to_2d(editor.hit_position);
+
 }
 
 world_bounding_box :: inline (bounds: BoundingBox, position: Vector3) -> BoundingBox {
