@@ -3,7 +3,6 @@ Render_Context :: struct {
     world: *World;
     resources: *Render_Resources;
 
-    hovered_entity: Entity_ID;
     debug_draw: bool;
 
     alpha: float;
@@ -24,7 +23,6 @@ draw_game :: (game: *Game) {
         world = *game.world,
         resources = *game.resources,
 
-        hovered_entity = game.hovered_entity,
         debug_draw = game.debug_draw,
 
         alpha = game.alpha,
@@ -57,8 +55,7 @@ draw_game :: (game: *Game) {
             // }
         
             if game.mode == .EDITOR {
-                draw_editor(*game.editor, *ctx, *game.prefabs);
-                draw_editor_bounds(*game.editor, *ctx);
+                draw_editor(*game.editor, *ctx);
             }
         EndMode3D();
 

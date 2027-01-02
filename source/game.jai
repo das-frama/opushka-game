@@ -18,7 +18,6 @@ Game :: struct {
     resources: Render_Resources;
 
     player_id: Entity_ID;
-    hovered_entity: Entity_ID;
 
     debug_draw: bool = true;
 
@@ -50,7 +49,7 @@ init_game :: (game: *Game) {
     spawn_player(game);
     update_camera(game);
 
-    init_editor(*game.editor, *game.prefabs);
+    init_editor(*game.editor);
 }
 
 destroy_game :: (game: *Game) {
@@ -80,8 +79,8 @@ open_level :: (game: *Game, path: string) -> bool {
     spawn_player(game);
     game.input = .{};
     inspector_close(*game.inspector);
-    game.hovered_entity = INVALID_ENTITY_ID;
     game.editor.selected_entity = INVALID_ENTITY_ID;
+    game.editor.dragging = false;
     update_camera(game);
 
     return true;
@@ -108,16 +107,13 @@ update_game :: (game: *Game, dt: float) {
             game.alpha = xx (game.accumulator / FIXED_DT);
 
         case .EDITOR;
-            update_editor(game, dt);
+            handle_editor_input(game, dt);
     }
 
     update_camera(game);
 
     if game.mode == .EDITOR {
-        update_editor_hover(game);
-        update_placement_valid(*game.editor, *game.world, *game.prefabs);
-        update_brush(*game.editor, *game.world.terrain);
-        apply_editor_tool(game, dt);
+        update_editor_tools(game, dt);
     }
 
     game.elapsed += dt;
@@ -186,7 +182,6 @@ update_interaction :: (game: *Game) {
     if !game.input.interact_pressed return;
     game.input.interact_pressed = false;
 
-    game.hovered_entity = INVALID_ENTITY_ID;
 
     if game.inspector.opened return;
 

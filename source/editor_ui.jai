@@ -16,6 +16,7 @@ init_editor_ui :: (editor: *Editor) {
 }
 
 destroy_editor_ui :: (editor: *Editor) {
+    for editor.terrain_materials UnloadTexture(it);
     UnloadFont(editor.font);
 }
 
@@ -96,17 +97,11 @@ draw_materials_controls :: (editor: *Editor, ui: *UI_Layout) {
     GuiLabel(ui_row(ui), "Материал");
 
     row := ui_row(ui);
-    if gui_image_button(ui_column(row, 0, 4), editor.terrain_materials[Terrain_Material.GRASS]) {
-        editor.selected_material = .GRASS;
-    }
-    if gui_image_button(ui_column(row, 1, 4), editor.terrain_materials[Terrain_Material.DIRT]) {
-        editor.selected_material = .DIRT;
-    }
-    if gui_image_button(ui_column(row, 2, 4), editor.terrain_materials[Terrain_Material.SAND]) {
-        editor.selected_material = .SAND;
-    }
-    if gui_image_button(ui_column(row, 3, 4), editor.terrain_materials[Terrain_Material.ROCK]) {
-        editor.selected_material = .ROCK;
+    for texture, index: editor.terrain_materials {
+        bounds := ui_column(row, index, editor.terrain_materials.count);
+        if gui_image_button(bounds, texture) {
+            editor.selected_material = xx index;
+        }
     }
 }
 
@@ -115,7 +110,7 @@ draw_placement_controls :: (editor: *Editor, ui: *UI_Layout, prefabs: *Prefab_Ca
 
     for *prefabs.prefabs {
         active := editor.selected_prefab == it.prototype.prefab_id;
-        GuiToggle(ui_row(ui), it.label.data, *active);
+        GuiToggle(ui_row(ui), temp_c_string(it.label), *active);
         if active {
             editor.selected_prefab = it.prototype.prefab_id;
         }
